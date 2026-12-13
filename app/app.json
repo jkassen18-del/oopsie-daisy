@@ -16,7 +16,16 @@
           "enableBackgroundRemoteNotifications": false
         }
       ],
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFDF7"
+        }
+      ]
     ],
     "android": {
       "package": "za.co.oopsiedaisy.alerts",
@@ -45,11 +54,6 @@
         "origin": false
       }
     },
-    "icon": "./assets/logo.png",
-    "splash": {
-      "image": "./assets/logo.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFDF7"
-    }
+    "icon": "./assets/logo.png"
   }
 }
