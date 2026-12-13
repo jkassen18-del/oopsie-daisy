@@ -5,6 +5,7 @@ import { IncidentCard } from "../src/components/IncidentCard";
 import { BrandLogo } from "../src/components/BrandLogo";
 import { getHealth, getIncidents } from "../src/lib/api";
 import { getThresholdOverride } from "../src/lib/storage";
+import { brand, color, radius, space, type } from "../src/theme";
 import type { Incident } from "../src/types";
 
 export default function AlertsScreen() {
@@ -15,6 +16,7 @@ export default function AlertsScreen() {
   const [stale, setStale] = useState(false);
   const [threshold, setThreshold] = useState(5);
   const [error, setError] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     try {
       const [health, override] = await Promise.all([getHealth(), getThresholdOverride()]);
@@ -24,30 +26,145 @@ export default function AlertsScreen() {
       setIncidents(result.incidents);
       setStale(result.stale);
       setError(null);
-    } catch (e) { setError(e instanceof Error ? e.message : "Unable to load alerts."); }
-    finally { setLoading(false); setRefreshing(false); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to load alerts.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
+
   useEffect(() => {
     void load();
     const interval = setInterval(() => { void load(); }, 120_000);
     return () => clearInterval(interval);
   }, [load]);
+
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.brandRow}><BrandLogo size={82} /><View style={styles.brandCopy}><Text style={styles.eyebrow}>SOUTH AFRICA · ROAD ALERTS</Text><Text style={styles.title}>A little heads-up.</Text><Text style={styles.subtitle}>{threshold}+ confirmations</Text></View></View>
-        <Pressable accessibilityRole="button" style={styles.settings} onPress={() => router.push("/settings")}><Text style={styles.settingsText}>Settings</Text></Pressable>
-      </View>
-      <View style={styles.tabs}><Text style={styles.activeTab}>Alerts</Text><Pressable accessibilityRole="button" onPress={() => router.push("/map")}><Text style={styles.tab}>Map</Text></Pressable></View>
-      {stale && <Text style={styles.stale}>Showing the last successful feed. Updates are delayed.</Text>}
-      {loading ? <ActivityIndicator style={{ marginTop: 48 }} color="#14264B" /> : error ? <View style={styles.empty}><Text style={styles.emptyTitle}>Can't reach the alert service</Text><Text style={styles.emptyText}>{error}</Text><Pressable accessibilityRole="button" onPress={() => { setLoading(true); void load(); }}><Text style={styles.retry}>Try again</Text></Pressable></View> : (
-        <ScrollView contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor="#14264B" />}>
-          {incidents.length ? incidents.map((incident) => <IncidentCard key={incident.id} incident={incident} onPress={() => router.push({ pathname: "/incident/[id]", params: { id: incident.id } })} />) : <View style={styles.empty}><Text style={styles.emptyTitle}>All clear for now</Text><Text style={styles.emptyText}>No accidents currently meet your confirmation threshold.</Text></View>}
-          <Text style={styles.disclaimer}>Information is indicative only. Not an emergency service.</Text>
-        </ScrollView>
-      )}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={brand.navy} />}
+      >
+        <View style={styles.topbar}>
+          <View style={styles.brandLockup}>
+            <BrandLogo size={46} />
+            <View>
+              <Text style={styles.eyebrow}>OOPSIE DAISY</Text>
+              <Text style={styles.topbarCaption}>Road awareness</Text>
+            </View>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Open settings" style={styles.settingsButton} onPress={() => router.push("/settings")}>
+            <Text style={styles.settingsGlyph}>•••</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.headingBlock}>
+          <Text style={styles.kicker}>SOUTH AFRICA · LIVE FEED</Text>
+          <Text style={styles.title}>A little heads-up.</Text>
+          <Text style={styles.subtitle}>Road incidents that meet your confirmation threshold.</Text>
+        </View>
+
+        <View style={styles.summary}>
+          <View style={styles.summaryMain}>
+            <Text style={styles.summaryLabel}>QUALIFYING INCIDENTS</Text>
+            {loading ? <ActivityIndicator style={styles.summaryLoader} color={brand.navy} /> : <Text style={styles.summaryCount}>{incidents.length}</Text>}
+            <Text style={styles.summaryFoot}>{threshold}+ confirmations required</Text>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summarySide}>
+            <View style={styles.liveDot} />
+            <Text style={styles.summarySideTitle}>{stale ? "Delayed feed" : "Monitoring"}</Text>
+            <Text style={styles.summarySideText}>{stale ? "Last successful snapshot" : "Refreshes every 2 minutes"}</Text>
+          </View>
+        </View>
+
+        <View style={styles.navigation}>
+          <View style={styles.activeNavigation}><Text style={styles.activeNavigationText}>Alerts</Text></View>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/map")} style={styles.navigationItem}><Text style={styles.navigationText}>Map view</Text></Pressable>
+        </View>
+
+        {stale && <View accessibilityRole="alert" style={styles.notice}><Text style={styles.noticeText}>Showing the last successful feed. Updates may be delayed.</Text></View>}
+
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>Nearby activity</Text>
+            <Text style={styles.sectionCaption}>Incidents meeting your threshold</Text>
+          </View>
+          <Pressable accessibilityRole="button" onPress={() => { setRefreshing(true); void load(); }}><Text style={styles.refreshText}>Refresh</Text></Pressable>
+        </View>
+
+        {loading ? (
+          <View style={styles.state}><ActivityIndicator color={brand.navy} /><Text style={styles.stateText}>Checking the latest reports…</Text></View>
+        ) : error ? (
+          <View style={styles.state}>
+            <Text style={styles.stateTitle}>Can't reach the alert service</Text>
+            <Text style={styles.stateText}>{error}</Text>
+            <Pressable accessibilityRole="button" style={styles.retryButton} onPress={() => { setLoading(true); void load(); }}><Text style={styles.retryText}>Try again</Text></Pressable>
+          </View>
+        ) : incidents.length ? (
+          incidents.map((incident) => <IncidentCard key={incident.id} incident={incident} onPress={() => router.push({ pathname: "/incident/[id]", params: { id: incident.id } })} />)
+        ) : (
+          <View style={styles.emptyState}>
+            <View style={styles.emptyMark}><Text style={styles.emptyMarkText}>✓</Text></View>
+            <Text style={styles.stateTitle}>All clear for now</Text>
+            <Text style={styles.stateText}>No accidents currently meet your confirmation threshold.</Text>
+          </View>
+        )}
+
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Information is indicative only. Oopsie Daisy is not an emergency service.</Text>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/settings")}><Text style={styles.footerLink}>Preferences</Text></Pressable>
+        </View>
+      </ScrollView>
     </View>
   );
 }
-const styles = StyleSheet.create({ screen: { flex: 1, paddingTop: 58, paddingHorizontal: 20 }, header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 22 }, brandRow: { flexDirection: "row", alignItems: "center", flex: 1, gap: 10 }, brandCopy: { flex: 1 }, eyebrow: { color: "#C58A00", fontSize: 10, letterSpacing: 1.5, fontWeight: "800" }, title: { color: "#14264B", fontSize: 29, fontWeight: "800", marginTop: 5 }, subtitle: { color: "#66718A", marginTop: 4 }, settings: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: "#FFF1C2" }, settingsText: { color: "#14264B", fontWeight: "700" }, tabs: { flexDirection: "row", gap: 24, paddingBottom: 13, borderBottomWidth: 1, borderColor: "#E7EAF0", marginBottom: 16 }, activeTab: { fontWeight: "800", color: "#14264B", fontSize: 15 }, tab: { color: "#66718A", fontSize: 15 }, list: { paddingBottom: 32 }, stale: { color: "#795B00", backgroundColor: "#FFF2C6", padding: 10, borderRadius: 10, marginBottom: 12, fontSize: 12 }, empty: { alignItems: "center", paddingHorizontal: 24, paddingVertical: 48 }, emptyTitle: { fontSize: 18, color: "#14264B", fontWeight: "800" }, emptyText: { marginTop: 8, color: "#66718A", textAlign: "center", lineHeight: 20 }, retry: { color: "#14264B", marginTop: 18, fontWeight: "700" }, disclaimer: { textAlign: "center", color: "#7D879A", fontSize: 11, marginTop: 14 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: color.canvas },
+  content: { paddingTop: 58, paddingHorizontal: space.xl, paddingBottom: 36 },
+  topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 34 },
+  brandLockup: { flexDirection: "row", alignItems: "center", gap: 10 },
+  eyebrow: { color: brand.navy, fontSize: 11, fontWeight: "900", letterSpacing: 1.2 },
+  topbarCaption: { color: color.textMuted, fontSize: type.caption, marginTop: 3 },
+  settingsButton: { width: 42, height: 42, borderRadius: radius.pill, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, alignItems: "center", justifyContent: "center" },
+  settingsGlyph: { color: brand.navy, fontWeight: "900", fontSize: 16, letterSpacing: 1 },
+  headingBlock: { marginBottom: space.xl },
+  kicker: { color: color.textMuted, fontSize: 10, fontWeight: "800", letterSpacing: 1.5 },
+  title: { color: color.text, fontSize: type.display, lineHeight: 42, fontWeight: "800", letterSpacing: -1.2, marginTop: 9 },
+  subtitle: { color: color.textSecondary, fontSize: type.body, lineHeight: 23, marginTop: 8, maxWidth: 310 },
+  summary: { flexDirection: "row", alignItems: "center", backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, padding: space.lg, marginBottom: 26 },
+  summaryMain: { flex: 1 },
+  summaryLabel: { color: color.textMuted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
+  summaryCount: { color: brand.navy, fontSize: 38, lineHeight: 46, fontWeight: "800", marginTop: 4 },
+  summaryLoader: { alignSelf: "flex-start", marginTop: 13, marginBottom: 15 },
+  summaryFoot: { color: color.textSecondary, fontSize: type.caption, marginTop: 1 },
+  summaryDivider: { width: 1, height: 62, backgroundColor: color.border, marginHorizontal: space.lg },
+  summarySide: { flex: 0.9 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#2F9B68", marginBottom: 9 },
+  summarySideTitle: { color: color.text, fontWeight: "700", fontSize: type.subheadline },
+  summarySideText: { color: color.textMuted, fontSize: 11, lineHeight: 16, marginTop: 4 },
+  navigation: { flexDirection: "row", backgroundColor: "#F0F1F4", borderRadius: radius.md, padding: 4, marginBottom: 26 },
+  activeNavigation: { flex: 1, borderRadius: 9, backgroundColor: color.surface, paddingVertical: 10, alignItems: "center" },
+  activeNavigationText: { color: color.text, fontSize: type.subheadline, fontWeight: "700" },
+  navigationItem: { flex: 1, paddingVertical: 10, alignItems: "center" },
+  navigationText: { color: color.textSecondary, fontSize: type.subheadline, fontWeight: "600" },
+  notice: { backgroundColor: color.warningSubtle, borderRadius: radius.md, padding: 12, marginBottom: 18 },
+  noticeText: { color: color.warning, fontSize: type.footnote, lineHeight: 18 },
+  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
+  sectionTitle: { color: color.text, fontSize: 19, fontWeight: "800", letterSpacing: -0.3 },
+  sectionCaption: { color: color.textMuted, fontSize: type.caption, marginTop: 4 },
+  refreshText: { color: color.text, fontWeight: "700", fontSize: type.footnote, padding: 8 },
+  state: { minHeight: 150, justifyContent: "center", alignItems: "center", padding: space.xl, backgroundColor: color.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border },
+  stateTitle: { color: color.text, fontWeight: "800", fontSize: 17, textAlign: "center" },
+  stateText: { color: color.textSecondary, fontSize: type.footnote, lineHeight: 19, textAlign: "center", marginTop: 7 },
+  retryButton: { marginTop: 16, paddingHorizontal: 18, paddingVertical: 10, backgroundColor: brand.navy, borderRadius: radius.pill },
+  retryText: { color: color.inverse, fontWeight: "700", fontSize: type.footnote },
+  emptyState: { minHeight: 190, justifyContent: "center", alignItems: "center", padding: space.xl, backgroundColor: color.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border },
+  emptyMark: { width: 42, height: 42, borderRadius: 21, backgroundColor: color.successSubtle, alignItems: "center", justifyContent: "center", marginBottom: 13 },
+  emptyMarkText: { color: color.success, fontSize: 20, fontWeight: "800" },
+  footer: { borderTopWidth: 1, borderTopColor: color.border, marginTop: 24, paddingTop: 16, alignItems: "center" },
+  footerText: { color: color.textMuted, fontSize: 10, lineHeight: 16, textAlign: "center" },
+  footerLink: { color: color.text, fontSize: type.caption, fontWeight: "700", marginTop: 8 },
 });
