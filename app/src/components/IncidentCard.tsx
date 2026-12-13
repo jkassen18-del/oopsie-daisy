@@ -12,7 +12,7 @@ function timeAgo(value: string): string {
 
 function severityColor(severity: string): string {
   if (severity.toLowerCase() === "high") return color.danger;
-  if (severity.toLowerCase() === "medium") return "#A66A12";
+  if (severity.toLowerCase() === "medium") return color.warning;
   return color.success;
 }
 
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   locationLine: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 8 },
   severityDot: { width: 7, height: 7, borderRadius: 4 },
   eyebrow: { color: color.textMuted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
-  road: { fontSize: 16, lineHeight: 21, fontWeight: "750", color: brand.navy },
+  road: { fontSize: 16, lineHeight: 21, fontWeight: "700", color: brand.navy },
   city: { marginTop: 4, fontSize: 13, color: color.textSecondary },
   count: { minWidth: 84, backgroundColor: color.surfaceSubtle, borderRadius: radius.md, paddingVertical: 9, paddingHorizontal: 10, alignItems: "center", borderWidth: 1, borderColor: color.border },
   countValue: { color: brand.navy, fontSize: 21, fontWeight: "800" },
