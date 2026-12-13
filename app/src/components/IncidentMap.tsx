@@ -40,4 +40,4 @@ export function IncidentMap({ incidents, onSelect, userCenter }: { incidents: In
     </View>
   );
 }
-const styles = StyleSheet.create({ container: { flex: 1, overflow: "hidden", borderRadius: 18, backgroundColor: "#E9E5DE" } });
+const styles = StyleSheet.create({ container: { flex: 1, overflow: "hidden", borderRadius: 18, backgroundColor: "#F1F3F7" } });

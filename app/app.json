@@ -30,8 +30,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo.png",
         "backgroundColor": "#FFFDF7"
-      },
-      "backgroundColor": "#FFFDF7"
+      }
     },
     "ios": {
       "supportsTablet": false,
