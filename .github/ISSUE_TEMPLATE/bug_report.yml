@@ -1,23 +1,30 @@
-name: Bug report
-description: Report a reproducible problem.
+name: Oopsie Daisy bug report
+description: Report a reproducible issue in the Android app or alert service.
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: "Do not include passwords, access tokens, personal data, or other secrets in an issue."
+      value: "Do not include access tokens, Apify credentials, webhook secrets, push tokens, precise personal location or other private data. Oopsie Daisy is not an emergency service; call 112 in an emergency."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options: [Android app, Incident feed, Map, Notifications, Cloudflare Worker, Apify integration, Build or release, Documentation]
+    validations:
+      required: true
   - type: textarea
     id: summary
     attributes:
-      label: Problem
-      description: A clear description of the issue.
+      label: What happened?
+      description: Describe the problem without including sensitive information.
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
       label: Steps to reproduce
-      placeholder: "1. Go to ...\n2. Select ...\n3. Observe ..."
+      placeholder: "1. Open Oopsie Daisy...\n2. ...\n3. Observe ..."
     validations:
       required: true
   - type: textarea
@@ -35,14 +42,14 @@ body:
   - type: input
     id: version
     attributes:
-      label: Application version / commit
+      label: App version / commit / build ID
   - type: textarea
     id: environment
     attributes:
-      label: Environment
-      description: OS, browser, runtime, deployment environment, and relevant versions.
+      label: Device and environment
+      description: Android version, device model, app build, network type (do not include IP addresses).
   - type: textarea
-    id: logs
+    id: evidence
     attributes:
       label: Sanitised logs or screenshots
-      description: Remove credentials, personal information, internal addresses, and other sensitive data before posting.
+      description: Redact tokens, credentials, personal data, precise home/work locations and private incident information.

@@ -1,46 +1,50 @@
-## Summary
+## Oopsie Daisy change
 
-<!-- What does this change do? Keep it concise. -->
+### Summary
 
-## Why
+<!-- What changed in the Android app, alert pipeline or project documentation? -->
 
-<!-- Explain the problem or requirement this addresses. -->
+### User impact
 
-## Type of change
+<!-- What will the owner see or experience? Include before/after screenshots for UI changes. -->
 
-- [ ] Feature
-- [ ] Bug fix
-- [ ] Refactoring
-- [ ] Documentation
-- [ ] Dependency update
-- [ ] Security fix
-- [ ] Build / CI change
-- [ ] Other
+### Type
 
-## Testing
+- [ ] Android UI / branding
+- [ ] Incident feed / map / detail
+- [ ] Notifications / thresholding
+- [ ] Cloudflare Worker / Apify integration
+- [ ] Security / privacy
+- [ ] Documentation / templates
+- [ ] Build / CI / dependencies
 
-<!-- Commands run and results. Include screenshots for UI changes where useful. -->
+### Verification evidence
 
-- [ ] Tests added or updated where appropriate
-- [ ] Relevant tests pass
-- [ ] Linting / formatting checks pass
-- [ ] Build succeeds (where applicable)
-- [ ] Manually tested (where applicable)
+- [ ] Focused tests added/updated and passed
+- [ ] TypeScript checks passed
+- [ ] Expo config / Expo Doctor checked (app changes)
+- [ ] Android export or native APK build checked (where applicable)
+- [ ] Worker tests/typecheck/build checked (Worker changes)
+- [ ] Manual testing described accurately
 
-## Security and data
+**Commands and actual results:**
 
-- [ ] No secrets, tokens, passwords, or private keys added
-- [ ] No sensitive data or personal information exposed
-- [ ] Authentication / authorization implications considered
-- [ ] Dependencies reviewed (if changed)
-- [ ] Database migrations and rollback implications considered (if applicable)
+<!-- Distinguish passed, failed, blocked and not run. A Metro export is not an APK. -->
 
-## Deployment considerations
+### Safety and privacy
 
-<!-- Configuration, environment variables, migrations, feature flags, rollback steps. -->
+- [ ] Emergency disclaimer and Call 112 path remain intact
+- [ ] No new background location collection or transmission of device location
+- [ ] No secrets, raw push tokens or personal data added/logged
+- [ ] False positives, stale data and notification behaviour considered
+- [ ] `nThumbsUp` remains described as a confirmation proxy
 
-## Checklist
+### Deployment / rollback
 
-- [ ] I have reviewed my changes
-- [ ] Documentation updated where necessary
-- [ ] Breaking changes are clearly identified
+<!-- EAS credentials, Worker secrets/bindings, migrations, rollback and external dependencies. -->
+
+### Review
+
+- [ ] I inspected the complete diff
+- [ ] Documentation updated
+- [ ] Independent reviewer requested; implementer has not self-approved

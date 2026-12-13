@@ -10,7 +10,13 @@
     "plugins": [
       "expo-router",
       "expo-location",
-      ["expo-notifications", { "defaultChannel": "accidents", "enableBackgroundRemoteNotifications": false }],
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "accidents",
+          "enableBackgroundRemoteNotifications": false
+        }
+      ],
       "@maplibre/maplibre-react-native"
     ],
     "android": {
@@ -20,7 +26,12 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo.png",
+        "backgroundColor": "#FFFDF7"
+      },
+      "backgroundColor": "#FFFDF7"
     },
     "ios": {
       "supportsTablet": false,
@@ -28,9 +39,19 @@
         "NSLocationWhenInUseUsageDescription": "Your location is used only to centre the accident map on your device."
       }
     },
-    "experiments": { "typedRoutes": true },
+    "experiments": {
+      "typedRoutes": true
+    },
     "extra": {
-      "router": { "origin": false }
+      "router": {
+        "origin": false
+      }
+    },
+    "icon": "./assets/logo.png",
+    "splash": {
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFDF7"
     }
   }
 }

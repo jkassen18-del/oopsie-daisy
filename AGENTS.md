@@ -1,4 +1,7 @@
-# Repository Agent Instructions
+# Oopsie Daisy Alerts — Repository Agent Instructions
+
+This repository contains the Oopsie Daisy South African road-incident alert app and its Cloudflare Worker. Preserve the product boundaries in `PROJECT.md`: Apify -> Worker -> Expo Push -> Android; no scanner/radio interception, CCTV, dispatch, crowdsourcing or fleet mode. Keep the emergency disclaimer and Call 112 path, foreground-only local location, and do not log device push tokens or secrets. `nThumbsUp` is a confirmation proxy, not a count of independent witnesses.
+
 
 This repository is a language-agnostic engineering template and a library of reusable AI-agent skills.
 

@@ -30,5 +30,5 @@ export default function RootLayout() {
     const tokenSubscription = subscribeToPushTokenRefresh();
     return () => { subscription.remove(); tokenSubscription.remove(); };
   }, [router]);
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FFF9F4" } }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FFFDF7" } }} />;
 }
