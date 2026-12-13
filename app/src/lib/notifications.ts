@@ -58,8 +58,8 @@ export function subscribeToPushTokenRefresh() {
 
 export async function sendLocalTestNotification(): Promise<void> {
   await Notifications.scheduleNotificationAsync({
-    content: { title: "Oopsie Daisy test", body: "Your notification settings are working.", sound: "default", channelId: "accidents", data: { localTest: true } },
-    trigger: null
+    content: { title: "Oopsie Daisy test", body: "Your notification settings are working.", sound: "default", data: { localTest: true } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: "accidents" }
   });
 }
 
