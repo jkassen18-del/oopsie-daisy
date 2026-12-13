@@ -1,189 +1,100 @@
-# Universal GitHub Repository Template
+<div align="center">
+  <img src="app/assets/logo.png" alt="Oopsie Daisy Alerts logo" width="280" />
+</div>
 
-A language-agnostic starting point for application repositories. It provides consistent Git conventions, pull-request and issue templates, baseline GitHub Actions, Dependabot, security/documentation files, and reusable AI-agent instructions, agents and skills.
+# Oopsie Daisy Alerts
 
-> This template intentionally does not assume a programming language, package manager, build command, or deployment target. Add the relevant build and test commands after creating a repository from this template.
+**A friendly heads-up for South African roads.** Oopsie Daisy is a personal Android accident-alert app that watches a Waze-based Apify feed and notifies the device when an incident reaches the configured confirmation threshold.
 
-## Quick start
+> **Safety first:** Oopsie Daisy is an information tool, not an emergency service or verified traffic authority. Information can be delayed, incomplete or inaccurate. Call **112** in an emergency. Never use the app while driving.
 
-1. Create a repository from this template using **Use this template** in GitHub.
-2. Choose a repository name and visibility.
-3. Update this README with the application's purpose, stack, setup, and run instructions.
-4. Open `.github/dependabot.yml` and enable only the package ecosystems used by this project.
-5. Add the correct language-specific build, test, lint, and security workflows.
-6. Configure repository rulesets / branch protection (see [Repository settings checklist](#repository-settings-checklist)).
-7. Add maintainers to `.github/CODEOWNERS` if required.
+## What it does
 
-## Included
+- Shows qualifying road incidents in a refreshable list and MapLibre map.
+- Opens incident details, Google Maps navigation and the phone dialler for 112.
+- Lets the device owner choose a confirmation threshold from 1–20 and toggle push alerts.
+- Sends Android alerts through Expo Push when the Apify actor detects a qualifying threshold transition.
+- Keeps foreground map-centre location on the device; coordinates are never sent to the Worker.
 
-| Area | Included baseline |
+## Architecture
+
+```text
+Apify schedule (every 2 minutes)
+  -> ACTOR.RUN.SUCCEEDED webhook
+  -> Cloudflare Worker / Hono
+  -> normalize, threshold, deduplicate (KV + D1)
+  -> Expo Push Service
+  -> Oopsie Daisy Android app
+```
+
+The Apify MCP wrapper is development-time tooling only. It is not shipped in the Android app or Worker.
+
+## Repository layout
+
+| Path | Purpose |
 |---|---|
-| Git conventions | Commit message guide and commit template |
-| Branches | Naming convention |
-| Pull requests | PR template and title validation |
-| Issues | Bug report and feature request forms |
-| Dependencies | Dependabot configuration |
-| CI | Pull request metadata, template validation and reusable parallel test sharding |
-| Dependency security | Dependency review on pull requests |
-| Security | Security policy and responsible disclosure guidance |
-| Ownership | CODEOWNERS starter file |
-| Consistency | EditorConfig and Git attributes |
+| `app/` | Expo React Native Android application |
+| `worker/` | Cloudflare Worker, Apify webhook and Expo push pipeline |
+| `docs/` | Threat model, architecture decisions and CI notes |
+| `PROJECT.md` | Product scope, runtime and safety decisions |
+| `RUNBOOK.md` | Local setup, Apify wiring, Cloudflare and Android builds |
+| `KNOWN_LIMITATIONS.md` | Data, privacy, source and operational limitations |
 
-## AI-assisted engineering
+## Run locally
 
-The template includes a shared `AGENTS.md`, GitHub Copilot instructions, specialised planner/implementer/reviewer agents, and an Agent Skills-compatible engineering workflow under `.agents/skills/`. The existing `skills/` library remains the specialist procedure catalogue.
+Requirements: Node.js 22.13+, npm, an Android device/emulator for native testing, and an EAS account for cloud APK builds. MapLibre is native; **Expo Go is not supported**.
 
-- **Planner:** inspect the codebase, surface assumptions, define acceptance criteria and plan verification before non-trivial implementation.
-- **Implementer:** follow the approved plan, preserve existing conventions, add tests and report exact validation results.
-- **Reviewer:** independently inspect correctness, security, reliability, tests and CI/CD risks before merge.
-- **Engineering workflow skill:** reusable inspect → plan → implement → verify → review → report procedure.
+### Worker mock feed
 
-Keep always-loaded instructions concise. Put specialised procedures in on-demand skills and file-specific rules in `.github/instructions/`. Do not duplicate large instruction sets across agent files.
+```bash
+cd worker
+npm install
+npx wrangler d1 migrations apply oopsie-daisy-alerts --local
+npx wrangler dev
+```
 
-## Repository settings checklist
+The mock mode is enabled by default. Check `http://localhost:8787/health`.
 
-Configure these in **Settings** after creating the repository. Template files cannot enforce repository settings by themselves.
+### Android app
 
-### Branch protection / rulesets
+```bash
+cd app
+npm install
+npx expo install --fix
+npx expo-doctor
+npx expo start
+```
 
-Protect your default branch (`main` or your chosen default branch):
+The Android emulator defaults to `http://10.0.2.2:8787`. Set `EXPO_PUBLIC_API_BASE` to a reachable Worker URL for a physical device or deployed environment.
 
-- Require a pull request before merging.
-- Require at least one approval where team size permits.
-- Require approval of the most recent reviewable push, if appropriate.
-- Require status checks that matter to this project.
-- Require conversation resolution.
-- Block force pushes and branch deletion.
-- Restrict direct pushes to trusted maintainers where practical.
-- Do not require signed commits unless your team has configured signing.
+### Build an Android test APK
 
-For a solo project, use sensible lightweight rules rather than making the repository impossible to maintain.
+```bash
+cd app
+npx eas-cli build --platform android --profile preview
+```
 
-### Security settings
+The preview profile creates an internal APK. EAS authentication and Android FCM V1 service-account credentials plus a matching `google-services.json` are required for remote push testing. A local Metro export is not an APK. See [RUNBOOK.md](RUNBOOK.md) for the complete steps.
 
-- Enable Dependabot alerts and security updates where available.
-- Enable secret scanning and push protection where available on your plan.
-- Enable the dependency graph.
-- Enable private vulnerability reporting if supported and appropriate.
-- Review Actions permissions; use read-only `GITHUB_TOKEN` permissions by default.
-- Restrict which actions can run if your organisation has an approved-actions policy.
+## Configuration
 
-### GitHub Actions settings
+- App: `EXPO_PUBLIC_API_BASE` (public API endpoint only; never put Apify credentials in the app).
+- Worker secrets: `APIFY_TOKEN`, `APIFY_WEBHOOK_SECRET`.
+- Worker bindings: Cloudflare KV and D1 IDs in `worker/wrangler.toml`.
+- Android push: FCM V1 service-account credentials in EAS and matching `google-services.json`.
 
-- Set the default `GITHUB_TOKEN` permission to read-only.
-- Allow GitHub Actions to create pull requests only if a workflow genuinely needs it.
-- Use protected GitHub Environments for staging and production.
-- Store credentials in GitHub Secrets or, preferably for supported cloud providers, use OIDC.
-- Pin third-party Actions to verified full commit SHAs for high-assurance repositories.
+Never commit secrets, raw push tokens or personal location data.
 
-See [CI/CD Blueprint](docs/ci-cd-blueprint.md) for pipeline stages and artifact promotion, and [Test Sharding](docs/test-sharding.md) for reusable parallel test execution, balanced planning and runner-efficient concurrency.
+## Safety, privacy and source caveats
 
-## GitHub Free runner strategy
+- `nThumbsUp` is a confirmation proxy, not a count of independent witnesses.
+- Waze scraping terms and permissions must be resolved before commercial use or wider distribution.
+- Device-linked Expo push tokens require appropriate POPIA purpose, retention and access controls.
+- OpenStreetMap raster tiles are for low-volume prototype use and must follow the tile usage policy.
+- The app requests foreground location only and keeps map-centre coordinates locally.
 
-GitHub Free documents up to 20 concurrent standard hosted jobs. That is a ceiling, not a target every workflow should consume. Use matrix parallelism only for useful coverage, cancel superseded PR checks, keep deployment concurrency separate, and monitor included usage. Public repositories receive free standard hosted runner usage; private-repository usage is subject to the account's included allowance and billing rules.
+Read [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) and [SECURITY.md](SECURITY.md) before operating or distributing the app.
 
-## Commit conventions
+## Contributing
 
-Use Conventional Commits:
-
-`type(scope): short description`
-
-Examples:
-
-- `feat(auth): add password reset`
-- `fix(api): handle empty response`
-- `docs(readme): clarify local setup`
-- `test(users): cover invalid email`
-- `refactor(database): simplify connection handling`
-- `build(deps): update runtime dependencies`
-- `ci(actions): restrict workflow permissions`
-- `chore(repo): update issue templates`
-
-Common types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-
-Use imperative, concise descriptions. Avoid messages such as `update`, `changes`, or `fixed stuff`.
-
-## Branch naming
-
-Use:
-
-`type/short-description`
-
-Examples:
-
-- `feature/password-reset`
-- `fix/login-redirect`
-- `docs/api-setup`
-- `refactor/user-service`
-- `chore/dependency-updates`
-- `hotfix/payment-timeout`
-
-Keep branches short, lowercase, and use hyphens. Do not put credentials, customer data, or sensitive information in branch names.
-
-If Linear is used for issues and/or projects
-
-- `feature/lin-123-password-reset`
-- `fix/lin-123-login-redirect`
-- `docs/lin-123-api-setup`
-- `refactor/lin-123-user-service`
-- `chore/lin-123-dependency-updates`
-- `hotfix/lin-123-payment-timeout`
-
-## Pull request workflow
-
-1. Create a branch from the latest default branch.
-2. Make focused changes and commit using the conventions above.
-3. Run relevant tests and checks locally.
-4. Open a pull request using the template.
-5. Explain what changed, why, and how it was tested.
-6. Resolve review feedback and ensure required checks pass.
-7. Merge using the repository's agreed merge strategy.
-8. Delete the branch after merging.
-
-## Adding a project-specific CI workflow
-
-The included workflows deliberately validate repository collaboration and dependency changes without guessing your stack.
-
-Add a project-specific workflow under `.github/workflows/` that runs the actual commands for this repository. For example:
-
-- Node.js: install with the lockfile (`npm ci`), lint, test, build.
-- Python: install pinned dependencies, lint/type-check, test.
-- .NET: restore, build, test.
-- Java: use the project wrapper (`./mvnw` or `./gradlew`), test, package.
-- PHP: Composer install, static analysis, tests.
-
-Do not copy a build workflow from another language without checking its runtime, package manager, lockfile, and output paths.
-
-## Releases and versioning
-
-For applications that publish releases, use Semantic Versioning where it fits:
-
-- `MAJOR`: incompatible changes.
-- `MINOR`: backward-compatible functionality.
-- `PATCH`: backward-compatible fixes.
-
-Document any exceptions for internal applications or products that use a different release model.
-
-## Further documentation
-
-- GitHub Actions: https://docs.github.com/actions
-- Dependabot: https://docs.github.com/code-security/dependabot
-- Repository rulesets: https://docs.github.com/repositories/configuring-branches-and-merges-in-your-repository
-- Conventional Commits: https://www.conventionalcommits.org/
-- Semantic Versioning: https://semver.org/
-
-# README project section — Oopsie Daisy Alerts
-
-Append this section to the existing repository `README.md`; do not replace the template's existing guidance.
-
-## Oopsie Daisy Alerts application
-
-A personal South African road-accident alerting Android app. Runtime: Apify schedule (every two minutes) -> Cloudflare Worker/Hono -> normalize and threshold/dedupe -> Expo Push Service -> Android.
-
-- Mobile app: [`app/`](../app/)
-- Cloudflare Worker: [`worker/`](../worker/)
-- Project architecture and scope: [`PROJECT.md`](../PROJECT.md)
-- Local setup, Apify wiring and APK build: [`RUNBOOK.md`](../RUNBOOK.md)
-- Operational/legal caveats: [`KNOWN_LIMITATIONS.md`](../KNOWN_LIMITATIONS.md)
-
-The MCP wrapper around the Apify actor is development-time tooling only and is not part of the runtime. The app is not an emergency service; call 112 in an emergency.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the repository `AGENTS.md`. Use a feature branch and pull request, keep the product's emergency/privacy boundaries intact, and report the exact tests and build commands that ran.

@@ -24,10 +24,10 @@ export function IncidentCard({ incident, onPress }: { incident: Incident; onPres
   );
 }
 const styles = StyleSheet.create({
-  card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: "#F1E6DD" },
+  card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: "#E7EAF0" },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, copy: { flex: 1, paddingRight: 12 },
-  road: { fontSize: 16, fontWeight: "700", color: "#2B2927" }, city: { marginTop: 4, fontSize: 13, color: "#77716D" },
-  count: { minWidth: 82, backgroundColor: "#FFF0E8", borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, alignItems: "center" },
-  countValue: { color: "#C85D3F", fontSize: 20, fontWeight: "800" }, countLabel: { color: "#8D5747", fontSize: 10 },
-  bottom: { flexDirection: "row", justifyContent: "space-between", marginTop: 12 }, time: { fontSize: 12, color: "#89827D" }, severity: { fontSize: 10, color: "#77716D", fontWeight: "700", letterSpacing: 0.7 }
+  road: { fontSize: 16, fontWeight: "700", color: "#14264B" }, city: { marginTop: 4, fontSize: 13, color: "#66718A" },
+  count: { minWidth: 82, backgroundColor: "#FFF2C6", borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, alignItems: "center" },
+  countValue: { color: "#14264B", fontSize: 20, fontWeight: "800" }, countLabel: { color: "#62572F", fontSize: 10 },
+  bottom: { flexDirection: "row", justifyContent: "space-between", marginTop: 12 }, time: { fontSize: 12, color: "#7D879A" }, severity: { fontSize: 10, color: "#66718A", fontWeight: "700", letterSpacing: 0.7 }
 });

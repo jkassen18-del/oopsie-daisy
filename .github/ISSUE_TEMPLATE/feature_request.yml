@@ -1,20 +1,23 @@
-name: Feature request
-description: Suggest an improvement or new capability.
+name: Oopsie Daisy feature request
+description: Suggest an improvement to road-incident awareness.
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: "Requests must preserve the app's role as an informational alert tool, not emergency dispatch. No scanner/radio interception, CCTV, crowdsourced reports or fleet tracking."
   - type: textarea
     id: problem
     attributes:
-      label: Problem or user need
-      description: What problem should this solve?
+      label: Road-awareness problem
+      description: What user problem or safety need should this solve?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed solution
-      description: Describe the behaviour you would like.
+      label: Proposed experience
+      description: Describe the app behaviour you would like.
     validations:
       required: true
   - type: textarea
@@ -22,7 +25,9 @@ body:
     attributes:
       label: Alternatives considered
   - type: textarea
-    id: impact
+    id: safety
     attributes:
-      label: Impact and considerations
-      description: Note usability, security, performance, accessibility, and compatibility considerations where relevant.
+      label: Safety, privacy and reliability impact
+      description: Consider false or delayed alerts, POPIA, location privacy, notification fatigue and accessibility.
+    validations:
+      required: true
