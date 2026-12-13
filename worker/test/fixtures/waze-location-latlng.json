@@ -1,0 +1,10 @@
+{
+  "alertId": "alert-003",
+  "type": "ACCIDENT_MAJOR",
+  "location": { "lat": -26.1076, "lng": 28.0567 },
+  "reports": 11,
+  "publishDate": "2026-12-13T16:42:00.000Z",
+  "roadName": "N1",
+  "neighborhood": "Sandton",
+  "description": "Multi-vehicle accident reported"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "legacy-accident-02",
+  "alertType": "ROAD_ACCIDENT",
+  "lat": -33.9249,
+  "lng": 18.4241,
+  "thumbsUp": 3,
+  "reportMillis": "2026-12-13T16:30:00.000Z",
+  "road": "N2",
+  "suburb": "Cape Town CBD"
+}

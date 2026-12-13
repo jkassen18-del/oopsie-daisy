@@ -1,0 +1,41 @@
+name = "oopsie-daisy-alerts-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-13"
+workers_dev = true
+
+[vars]
+DEFAULT_REPORT_THRESHOLD = "5"
+MOCK_MODE = "true"
+APIFY_ACTOR_ID = ""
+ENVIRONMENT = "development"
+# Set MOCK_MODE=false in production. Set APIFY_ACTOR_ID and DEFAULT_REPORT_THRESHOLD
+# as non-secret vars. Never commit APIFY_TOKEN or APIFY_WEBHOOK_SECRET.
+# Production environment example (set the real actor ID in dashboard vars):
+# [env.production.vars]
+# MOCK_MODE = "false"
+# DEFAULT_REPORT_THRESHOLD = "5"
+
+[[kv_namespaces]]
+binding = "INCIDENTS"
+id = "00000000000000000000000000000000"
+preview_id = "00000000000000000000000000000001"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "oopsie-daisy-alerts"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1.0
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1

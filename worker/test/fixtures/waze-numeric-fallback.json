@@ -1,0 +1,10 @@
+{
+  "id": "numeric-fallback",
+  "type": "ACCIDENT",
+  "lat": -26.2,
+  "lng": 28.0,
+  "nThumbsUp": "unknown",
+  "thumbsUp": 6,
+  "reports": 8,
+  "pubMillis": 1797180000000
+}
