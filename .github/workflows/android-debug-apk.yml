@@ -43,6 +43,8 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Align native dependencies with the Expo SDK
+        env:
+          npm_config_legacy_peer_deps: "true"
         run: npx expo install --fix
 
       - name: Generate Android native project
