@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Incident } from "../types";
+import { brand, color, radius, space, type } from "../theme";
 
 function timeAgo(value: string): string {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
@@ -9,25 +10,59 @@ function timeAgo(value: string): string {
   return `${hours} hr ago`;
 }
 
+function severityColor(severity: string): string {
+  if (severity.toLowerCase() === "high") return color.danger;
+  if (severity.toLowerCase() === "medium") return "#A66A12";
+  return color.success;
+}
+
 export function IncidentCard({ incident, onPress }: { incident: Incident; onPress: () => void }) {
+  const severity = severityColor(incident.severity);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${incident.roadName}, ${incident.city ?? "South Africa"}, ${incident.reportCount} confirmations`} onPress={onPress} style={styles.card}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${incident.roadName}, ${incident.city ?? "South Africa"}, ${incident.reportCount} confirmations, ${incident.severity} severity`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
       <View style={styles.top}>
         <View style={styles.copy}>
+          <View style={styles.locationLine}>
+            <View style={[styles.severityDot, { backgroundColor: severity }]} />
+            <Text style={styles.eyebrow}>POSSIBLE ACCIDENT</Text>
+          </View>
           <Text style={styles.road}>{incident.roadName}</Text>
           <Text style={styles.city}>{incident.city ?? "South Africa"}</Text>
         </View>
-        <View style={styles.count}><Text style={styles.countValue}>{incident.reportCount}</Text><Text style={styles.countLabel}>confirmations</Text></View>
+        <View style={styles.count}>
+          <Text style={styles.countValue}>{incident.reportCount}</Text>
+          <Text style={styles.countLabel}>confirmations</Text>
+        </View>
       </View>
-      <View style={styles.bottom}><Text style={styles.time}>{timeAgo(incident.reportedAt)}</Text><Text style={styles.severity}>{incident.severity.toUpperCase()}</Text></View>
+      <View style={styles.bottom}>
+        <Text style={styles.time}>{timeAgo(incident.reportedAt)}</Text>
+        <View style={styles.openRow}><Text style={styles.openText}>View details</Text><Text style={styles.chevron}>›</Text></View>
+      </View>
     </Pressable>
   );
 }
+
 const styles = StyleSheet.create({
-  card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: "#E7EAF0" },
-  top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, copy: { flex: 1, paddingRight: 12 },
-  road: { fontSize: 16, fontWeight: "700", color: "#14264B" }, city: { marginTop: 4, fontSize: 13, color: "#66718A" },
-  count: { minWidth: 82, backgroundColor: "#FFF2C6", borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, alignItems: "center" },
-  countValue: { color: "#14264B", fontSize: 20, fontWeight: "800" }, countLabel: { color: "#62572F", fontSize: 10 },
-  bottom: { flexDirection: "row", justifyContent: "space-between", marginTop: 12 }, time: { fontSize: 12, color: "#7D879A" }, severity: { fontSize: 10, color: "#66718A", fontWeight: "700", letterSpacing: 0.7 }
+  card: { backgroundColor: color.surface, borderRadius: radius.lg, padding: space.lg, marginBottom: space.md, borderWidth: 1, borderColor: color.border },
+  pressed: { backgroundColor: color.surfaceSubtle, opacity: 0.88 },
+  top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  copy: { flex: 1, paddingRight: 12 },
+  locationLine: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 8 },
+  severityDot: { width: 7, height: 7, borderRadius: 4 },
+  eyebrow: { color: color.textMuted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
+  road: { fontSize: 16, lineHeight: 21, fontWeight: "750", color: brand.navy },
+  city: { marginTop: 4, fontSize: 13, color: color.textSecondary },
+  count: { minWidth: 84, backgroundColor: color.surfaceSubtle, borderRadius: radius.md, paddingVertical: 9, paddingHorizontal: 10, alignItems: "center", borderWidth: 1, borderColor: color.border },
+  countValue: { color: brand.navy, fontSize: 21, fontWeight: "800" },
+  countLabel: { color: color.textMuted, fontSize: 9, marginTop: 1 },
+  bottom: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, borderTopColor: color.border, marginTop: 15, paddingTop: 11 },
+  time: { fontSize: type.caption, color: color.textMuted },
+  openRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  openText: { fontSize: type.caption, color: color.text, fontWeight: "700" },
+  chevron: { fontSize: 19, color: color.textSecondary, lineHeight: 20 },
 });
