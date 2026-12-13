@@ -171,3 +171,19 @@ Document any exceptions for internal applications or products that use a differe
 - Repository rulesets: https://docs.github.com/repositories/configuring-branches-and-merges-in-your-repository
 - Conventional Commits: https://www.conventionalcommits.org/
 - Semantic Versioning: https://semver.org/
+
+# README project section — Oopsie Daisy Alerts
+
+Append this section to the existing repository `README.md`; do not replace the template's existing guidance.
+
+## Oopsie Daisy Alerts application
+
+A personal South African road-accident alerting Android app. Runtime: Apify schedule (every two minutes) -> Cloudflare Worker/Hono -> normalize and threshold/dedupe -> Expo Push Service -> Android.
+
+- Mobile app: [`app/`](../app/)
+- Cloudflare Worker: [`worker/`](../worker/)
+- Project architecture and scope: [`PROJECT.md`](../PROJECT.md)
+- Local setup, Apify wiring and APK build: [`RUNBOOK.md`](../RUNBOOK.md)
+- Operational/legal caveats: [`KNOWN_LIMITATIONS.md`](../KNOWN_LIMITATIONS.md)
+
+The MCP wrapper around the Apify actor is development-time tooling only and is not part of the runtime. The app is not an emergency service; call 112 in an emergency.

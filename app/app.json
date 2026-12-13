@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Oopsie Daisy Alerts",
+    "slug": "oopsie-daisy-alerts",
+    "scheme": "oopsiedaisy",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      "expo-location",
+      ["expo-notifications", { "defaultChannel": "accidents", "enableBackgroundRemoteNotifications": false }],
+      "@maplibre/maplibre-react-native"
+    ],
+    "android": {
+      "package": "za.co.oopsiedaisy.alerts",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Your location is used only to centre the accident map on your device."
+      }
+    },
+    "experiments": { "typedRoutes": true },
+    "extra": {
+      "router": { "origin": false }
+    }
+  }
+}

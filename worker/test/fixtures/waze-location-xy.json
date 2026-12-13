@@ -1,0 +1,10 @@
+{
+  "uuid": "waze-uuid-001",
+  "type": "ACCIDENT",
+  "subtype": "ACCIDENT_MINOR",
+  "location": { "x": 28.0473, "y": -26.2041 },
+  "nThumbsUp": 7,
+  "pubMillis": 1797180000000,
+  "street": "M1",
+  "city": "Johannesburg"
+}

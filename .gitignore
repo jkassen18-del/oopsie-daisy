@@ -45,3 +45,22 @@ target/
 # Local tool state
 .terraform/
 .terragrunt-cache/
+
+# Append these entries to the existing repository .gitignore; preserve its current rules.
+
+# Expo / EAS generated state
+.expo/
+.expo-shared/
+android/
+ios/
+*.jks
+*.keystore
+
+# Wrangler local state and development secrets
+.wrangler/
+.dev.vars
+.dev.vars.*
+
+# Private FCM service-account credentials (google-services.json is public app config)
+service-account*.json
+*-service-account*.json

@@ -1,0 +1,135 @@
+# Oopsie Daisy Alerts — Runbook
+
+## Prerequisites
+
+- Node.js 22.13+ (Expo SDK 58 baseline), npm, and an EAS account.
+- Cloudflare account with Workers, KV and D1 access.
+- Existing Apify actor and its two-minute schedule/webhook configuration.
+- An Android physical device for push testing. MapLibre is native code and does not run in Expo Go.
+
+## Local development
+
+### 1. Worker mock mode
+
+Create the local D1 schema and start the Worker from the `worker/` directory:
+
+```bash
+cd worker
+npm install
+npx wrangler d1 migrations apply oopsie-daisy-alerts --local
+npx wrangler types
+npx wrangler dev
+```
+
+`wrangler.toml` defaults `MOCK_MODE = "true"`; no Apify token or actor ID is needed. Mock data contains 12 deterministic South African accident records in Gauteng and the Western Cape. The dataset varies on a two-minute time bucket whenever the app requests `/incidents`.
+
+For a manual health check:
+
+```bash
+curl http://localhost:8787/health
+curl http://localhost:8787/incidents?includeBelow=1
+```
+
+`includeBelow=1` is available only in mock mode. In Android emulator development, the app's default API URL is `http://10.0.2.2:8787`; set `EXPO_PUBLIC_API_BASE` to your reachable Worker URL or LAN address when needed.
+
+### 2. Expo app
+
+```bash
+cd app
+npm install
+npx expo install --fix
+npx expo-doctor
+npx expo start
+```
+
+Expo CLI starts Metro, but the native MapLibre module requires a custom development build. Do not use Expo Go for this app. Build/install a development client or use the EAS preview APK. For a physical device, set `EXPO_PUBLIC_API_BASE` to the reachable Worker URL before starting Metro/building.
+
+## Cloudflare resource setup
+
+Create the KV namespace and D1 database in the intended account. Example commands from `worker/`:
+
+```bash
+npx wrangler kv namespace create INCIDENTS
+npx wrangler kv namespace create INCIDENTS --preview
+npx wrangler d1 create oopsie-daisy-alerts
+```
+
+Copy the returned IDs into `worker/wrangler.toml` (`id`, `preview_id`, and `database_id`). Keep the database name `oopsie-daisy-alerts` consistent with the D1 migration command. Apply the migration remotely:
+
+```bash
+npx wrangler d1 migrations apply oopsie-daisy-alerts --remote
+```
+
+The `wrangler.toml` contains local-development binding identifiers; replace them with the actual IDs before deployment. Never commit API tokens or webhook secrets.
+
+## Apify wiring
+
+1. Open the existing accident actor in Apify Console.
+2. Create a Schedule with a two-minute interval (`*/2 * * * *`). Confirm the actor's input and output dataset are correct.
+3. Add a webhook for `ACTOR.RUN.SUCCEEDED` pointing to:
+
+   `https://<your-worker-subdomain>.workers.dev/webhooks/apify`
+
+4. Configure the webhook request header `X-Apify-Webhook-Secret` to the same secret stored in Cloudflare. Prefer a header over a query string so the secret is not exposed in URL logs.
+5. Set Worker secrets:
+
+```bash
+cd worker
+npx wrangler secret put APIFY_TOKEN
+npx wrangler secret put APIFY_WEBHOOK_SECRET
+```
+
+6. Set the actor ID and runtime variables in Wrangler/dashboard configuration (do not put the token in `[vars]`):
+
+```toml
+[vars]
+APIFY_ACTOR_ID = "<your-existing-actor-id>"
+DEFAULT_REPORT_THRESHOLD = "5"
+MOCK_MODE = "false"
+```
+
+7. Deploy the Worker:
+
+```bash
+npx wrangler deploy
+```
+
+The Worker validates the webhook secret, resolves `actorRunId` and `resource.defaultDatasetId`, downloads the dataset, normalizes records and applies the alert pipeline. Failures are stored in `meta:lastError` and acknowledged with HTTP 200 to avoid webhook retry storms; invalid webhook secrets still receive 401.
+
+The optional 15-minute cron pulls the last successful actor dataset as a safety net. Webhook and cron overlap is protected by durable D1 per-incident/per-device claims in addition to KV alert state.
+
+## Configure the app API
+
+Set the public API base URL before bundling:
+
+```bash
+cd app
+EXPO_PUBLIC_API_BASE=https://<your-worker-subdomain>.workers.dev npx expo start
+```
+
+For EAS builds, configure the same variable in the EAS project environment or `.env` build environment. `EXPO_PUBLIC_API_BASE` is public configuration, not a secret. The Apify token and webhook secret must never be added to the app.
+
+## Build a test APK
+
+```bash
+cd app
+eas login
+eas build:configure
+eas build -p android --profile preview
+```
+
+The `preview` profile uses `android.buildType = "apk"` for direct installation. `eas build:configure` / `eas init` links the app to an EAS project; its project ID is then used by Expo Push token registration. Expo's free tier may place builds in a queue and has usage limits. Remote push requires an EAS native build installed on a physical Android device; Expo Go is not suitable for this MapLibre native app and is not a valid remote-push test target for this setup.
+
+**Android push credential caveat:** the app uses Expo Notifications and Expo Push Service (no Firebase client SDK or Firebase messaging code), but Expo's Android delivery transport is FCM. A fresh Android EAS project still needs FCM V1 credentials configured in EAS, and Android registration normally needs the matching `google-services.json` in the native build. This is a platform credential requirement, not an app-side Firebase integration. Configure it with `eas credentials` / the Expo project credentials UI before expecting remote Android push to work. Also download the matching `google-services.json`, place it at `app/google-services.json`, and add `"googleServicesFile": "./google-services.json"` inside `expo.android` in `app.json`. Keep the service-account private-key JSON out of Git; `google-services.json` contains public client identifiers but must match the FCM project used by EAS.
+
+## Tune the threshold
+
+Start at the default of 5. Observe real actor dataset `nThumbsUp` values over several days and compare them with the incidents you actually want to see. `nThumbsUp` is a proxy for community confirmation, not a literal number of independent accident reports. Use Settings to select 1–20; choosing the server default clears the device override. Change `DEFAULT_REPORT_THRESHOLD` on the Worker only after reviewing the observed distribution and false-positive rate.
+
+## Operational checks
+
+- `GET /health` shows `mockMode`, default threshold and last successful run time.
+- `GET /incidents` serves the last good snapshot and marks it `stale: true` when older than five minutes.
+- Inspect structured Worker logs and KV key `meta:lastError` after a failed webhook or cron.
+- Expo push tickets are saved in D1 and receipts are checked on the 15-minute cron. `DeviceNotRegistered` receipts remove the token.
+- Do not interpret an empty feed as proof that roads are clear.
