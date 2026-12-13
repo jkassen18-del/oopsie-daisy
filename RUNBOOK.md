@@ -109,7 +109,22 @@ EXPO_PUBLIC_API_BASE=https://<your-worker-subdomain>.workers.dev npx expo start
 
 For EAS builds, configure the same variable in the EAS project environment or `.env` build environment. `EXPO_PUBLIC_API_BASE` is public configuration, not a secret. The Apify token and webhook secret must never be added to the app.
 
-## Build a test APK
+## Build and install a standalone Android APK with GitHub Actions
+
+For a phone-installable build that does not need Metro:
+
+1. In GitHub, open **Actions** and run **Android APK (standalone release)** (or open its run from the pull request).
+2. Wait for the **Build standalone Android release APK** job to pass. The workflow runs app typecheck, Expo Doctor, Android JS export, clean Expo prebuild and Gradle `:app:assembleRelease`.
+3. The workflow inspects the APK and fails if `assets/index.android.bundle` is missing. This prevents publishing a debug/Metro-dependent artifact as a standalone build.
+4. Download the `oopsie-daisy-alerts-android-standalone-release-apk` artifact, extract it, and install `app-release.apk` on the Android device.
+
+The workflow uses GitHub-hosted runners, JDK 17 and Node 22; it does not require EAS credentials or a local Android SDK. The generated release APK is for direct internal testing, not Google Play publication.
+
+Set the GitHub repository variable `EXPO_PUBLIC_API_BASE` to the deployed Worker HTTPS URL so the physical-device build can reach the API. If it is unset, the workflow warns and the app uses its Android-emulator development fallback (`10.0.2.2:8787`), which will not reach a Worker from a physical phone. This variable is public app configuration, not a secret.
+
+The separate **Android APK (debug - Metro required)** workflow is only for development and needs Metro reachable on the device's network. Do not use its artifact for standalone installation.
+
+## Build a test APK with EAS
 
 ```bash
 cd app
