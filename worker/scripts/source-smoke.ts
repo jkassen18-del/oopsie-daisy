@@ -68,7 +68,7 @@ async function main(): Promise<void> {
             const roadHtml = await roadResponse.text();
             if (new TextEncoder().encode(roadHtml).byteLength > MAX_BYTES) return slug + ": response exceeds 1.5 MB";
             const roadIncidents = parsePublicHtml("liveroads_gauteng", roadHtml, now, roadUrl);
-            return slug + ": " + roadIncidents.length + " " + roadIncidents.slice(0, 1).map((incident) => incident.description.slice(0, 100)).join("");
+            return slug + ": " + roadIncidents.length + " " + roadIncidents.slice(0, 3).map((incident) => incident.description.slice(0, 220)).join(" || ");
           } catch (error) {
             return slug + ": " + (error instanceof Error ? error.message : "fetch failed");
           } finally {
