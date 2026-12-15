@@ -52,7 +52,20 @@ async function main(): Promise<void> {
         : "";
       const flightIndex = source.id === "liveroads_gauteng" && incidents.length === 0 ? text.indexOf("__next_f.push") : -1;
       const flightHint = flightIndex >= 0 ? text.slice(flightIndex, flightIndex + 900).replace(/\s+/g, " ") : "";
-      const diagnostic = [rawMatches, scriptUrls ? "scripts: " + scriptUrls : "", dataHints ? "data: " + dataHints : "", flightHint ? "next: " + flightHint : ""].filter(Boolean).join(" · ");
+      let clientPaths = "";
+      if (source.id === "liveroads_gauteng" && incidents.length === 0) {
+        const pageChunk = text.match(/static\/chunks\/app\/province\/[^"\s]+page-[^"\s]+\.js/)?.[0];
+        if (pageChunk) {
+          const chunkUrl = new URL("/_next/" + pageChunk, finalUrl).toString();
+          const chunkResponse = await fetch(chunkUrl, { headers: { "user-agent": "OopsieDaisy-Prototype-SourceSmoke/1.0" }, signal: controller.signal });
+          if (chunkResponse.ok) {
+            const chunkText = await chunkResponse.text();
+            const paths = [...chunkText.matchAll(/"(\/[^"]*(?:api|traffic|incident|event)[^"]*)"/gi)].slice(0, 12).map((match) => match[1]);
+            clientPaths = paths.join(" | ");
+          }
+        }
+      }
+      const diagnostic = [rawMatches, scriptUrls ? "scripts: " + scriptUrls : "", dataHints ? "data: " + dataHints : "", flightHint ? "next: " + flightHint : "", clientPaths ? "client paths: " + clientPaths : ""].filter(Boolean).join(" · ");
       process.stdout.write(source.id + ": HTTP " + response.status + ", parsed " + incidents.length + " incident/hazard records" + (preview ? " · " + preview : diagnostic ? " · HTML matches: " + diagnostic : "") + "\n");
     } catch (error) {
       failures += 1;
