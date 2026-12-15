@@ -44,7 +44,14 @@ async function main(): Promise<void> {
       const rawMatches = incidents.length === 0 && source.format === "html"
         ? [...text.matchAll(/.{0,60}(?:crash|accident|incident|closure|gauteng|N1|M1).{0,60}/gi)].slice(0, 4).map((match) => (match[0] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).join(" | ")
         : "";
-      process.stdout.write(source.id + ": HTTP " + response.status + ", parsed " + incidents.length + " incident/hazard records" + (preview ? " · " + preview : rawMatches ? " · HTML matches: " + rawMatches : "") + "\n");
+      const scriptUrls = source.id === "liveroads_gauteng" && incidents.length === 0
+        ? [...text.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].slice(0, 8).map((match) => match[1]).join(" | ")
+        : "";
+      const dataHints = source.id === "liveroads_gauteng" && incidents.length === 0
+        ? [...text.matchAll(/.{0,60}(?:roadName|road_name|eventType|event_type|incidentId|incident_id|trafficEvent|traffic_event).{0,80}/gi)].slice(0, 6).map((match) => (match[0] ?? "").replace(/\s+/g, " ").trim()).join(" | ")
+        : "";
+      const diagnostic = [rawMatches, scriptUrls ? "scripts: " + scriptUrls : "", dataHints ? "data: " + dataHints : ""].filter(Boolean).join(" · ");
+      process.stdout.write(source.id + ": HTTP " + response.status + ", parsed " + incidents.length + " incident/hazard records" + (preview ? " · " + preview : diagnostic ? " · HTML matches: " + diagnostic : "") + "\n");
     } catch (error) {
       failures += 1;
       process.stdout.write(source.id + ": ERROR " + (error instanceof Error ? error.message : "unknown error") + "\n");
