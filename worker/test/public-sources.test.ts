@@ -43,6 +43,13 @@ describe("public traffic source adapters", () => {
     });
   });
 
+  it("supports Arrive Alive road-safety RSS and keeps Gauteng-only articles", () => {
+    const rss = "<rss><channel><item><title>Motorbike accident in Lynnwood</title><description>Motorbike accident on a Pretoria road in Lynnwood, Gauteng.</description><link>https://www.arrivealive.co.za/article</link><pubDate>Tue, 15 Dec 2026 11:45:00 GMT</pubDate></item><item><title>Crash in Durban</title><description>KwaZulu-Natal crash report.</description><link>https://www.arrivealive.co.za/durban</link></item></channel></rss>";
+    const incidents = parsePublicRss(rss, now, "arrive_alive_rss");
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0]).toMatchObject({ source: "arrive_alive_rss", sourceLabel: "Arrive Alive road-safety RSS", severity: "unknown" });
+  });
+
   it("keeps verified CityRadar hazards in Gauteng and excludes out-of-area features", () => {
     const payload = {
       type: "FeatureCollection",

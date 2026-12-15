@@ -2,7 +2,7 @@
 
 Read the repository root `AGENTS.md`, `.github/copilot-instructions.md`, `PROJECT.md`, `RUNBOOK.md`, and `KNOWN_LIMITATIONS.md` before changing the Worker.
 
-- Runtime sources include permitted public RSS/GeoRSS, public HTML pages and the verified CityRadar GeoJSON feed, collected by the Worker cron. Apify is an optional source through its existing webhook/schedule. Never add an MCP client.
+- Runtime sources include permitted public RSS/GeoRSS (SABC, Arrive Alive and eNCA), public HTML pages and the verified CityRadar GeoJSON feed, collected by the Worker cron. Apify is an optional source through its existing webhook/schedule. Never add an MCP client.
 - Do not enable direct Waze Live Map or i-TRAFFIC automated extraction without written permission or an authorised feed. Do not bypass access controls, robots restrictions or rate limits.
 - Use Hono, TypeScript strict, Cloudflare KV and D1. Keep Wrangler configuration and binding names aligned with Worker code; run `wrangler types` after installing dependencies and changing bindings.
 - Apify credentials and webhook secret are Worker secrets. Never log tokens, webhook secrets, push tokens or full secret-bearing URLs.

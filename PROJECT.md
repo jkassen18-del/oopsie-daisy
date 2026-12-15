@@ -20,6 +20,8 @@ Cloudflare Worker / Hono
 
 The Apify MCP wrapper is development-time only and must not be included in app or Worker runtime.
 
+Current prototype sources: TrafficLiveNPC live page, Padvark Gauteng page, CityRadar verified hazards GeoJSON, SABC South Africa RSS, Arrive Alive road-safety RSS and eNCA RSS. RSS is filtered for Gauteng/Johannesburg terms. Direct Waze and i-TRAFFIC extraction remain disabled pending permission; Apify is optional.
+
 ## Stack
 
 - Android app: Expo React Native + TypeScript strict + expo-router.

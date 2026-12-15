@@ -1,6 +1,6 @@
 import type { Incident, RuntimeEnv, Severity } from "./types";
 
-export type PublicSourceId = "trafficlive" | "padvark" | "cityradar" | "sabc_rss";
+export type PublicSourceId = "trafficlive" | "padvark" | "cityradar" | "sabc_rss" | "arrive_alive_rss" | "enca_rss";
 export interface SourceHealth {
   id: PublicSourceId;
   label: string;
@@ -38,7 +38,9 @@ const SOURCES: SourceDefinition[] = [
   { id: "trafficlive", label: "LiveTrafficNPC", url: "https://trafficlive.co.za/live/", format: "html", confidence: "publisher" },
   { id: "padvark", label: "Padvark Gauteng", url: "https://padvark.co.za/traffic/gauteng", format: "html", confidence: "aggregator" },
   { id: "cityradar", label: "CityRadar verified hazards", url: "https://pzdztwjcxortmzsvnoxu.supabase.co/functions/v1/public-road-hazards?verified=true", format: "geojson", confidence: "community" },
-  { id: "sabc_rss", label: "SABC News RSS", url: "https://www.sabcnews.com/sabcnews/feed/", format: "rss", confidence: "news" }
+  { id: "sabc_rss", label: "SABC South Africa RSS", url: "https://www.sabcnews.com/sabcnews/category/south-africa/feed/", format: "rss", confidence: "news" },
+  { id: "arrive_alive_rss", label: "Arrive Alive road-safety RSS", url: "https://www.arrivealive.co.za/rss/rsswritedynamic.aspx", format: "rss", confidence: "publisher" },
+  { id: "enca_rss", label: "eNCA news RSS", url: "https://www.enca.com/rss", format: "rss", confidence: "news" }
 ];
 const MAX_BYTES = 1_500_000;
 const TIMEOUT_MS = 8_000;
@@ -127,7 +129,7 @@ function classify(title: string, description: string): Pick<RawItem, "kind" | "s
   return { kind: "congestion", severity: "unknown", severityReason: "Traffic item detected; event type needs confirmation." };
 }
 function isGauteng(text: string): boolean {
-  return /gauteng|johannesburg|joburg|sandton|midrand|centurion|pretoria|kempton park|germiston|roodepoort|randburg|bedfordview|edenvale|boksburg|benoni|alberton|soweto|fourways|rosebank|rivonia|lynnwood|hatfield/i.test(text);
+  return /gauteng|johannesburg|joburg|sandton|midrand|centurion|pretoria|tshwane|kempton park|germiston|roodepoort|randburg|bedfordview|edenvale|boksburg|benoni|alberton|soweto|fourways|rosebank|rivonia|lynnwood|hatfield|menlyn|mamelodi|waterkloof|brooklyn|brakpan|springs|krugersdorp|randfontein|vereeniging|east rand|west rand/i.test(text);
 }
 function isIncidentText(text: string): boolean {
   return /crash|accident|collision|mva|motor vehicle accident|road closed|closure|lane(s)? closed|stationary vehicle|vehicle breakdown|roadwork|road works|pothole|sinkhole|road damage|traffic signal|congestion|standstill|queue/i.test(text);
@@ -380,8 +382,8 @@ function sourceDefinition(id: PublicSourceId): SourceDefinition {
 export function parsePublicHtml(id: PublicSourceId, html: string, now = new Date()): Incident[] {
   return parseHtml(sourceDefinition(id), html, now);
 }
-export function parsePublicRss(xml: string, now = new Date()): Incident[] {
-  return parseRss(sourceDefinition("sabc_rss"), xml, now);
+export function parsePublicRss(xml: string, now = new Date(), id: "sabc_rss" | "arrive_alive_rss" | "enca_rss" = "sabc_rss"): Incident[] {
+  return parseRss(sourceDefinition(id), xml, now);
 }
 export function parseCityRadarGeoJson(payload: unknown, now = new Date()): Incident[] {
   return parseGeoJson(sourceDefinition("cityradar"), payload, now);
