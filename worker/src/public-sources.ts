@@ -325,7 +325,8 @@ export async function collectPublicSources(env: RuntimeEnv, now = new Date()): P
     const attemptedAt = now.toISOString();
     try {
       const accept = source.format === "geojson" ? "application/geo+json, application/json" : source.format === "rss" ? "application/rss+xml, application/atom+xml, application/xml, text/xml" : "text/html";
-      const response = await boundedFetch(source.url, accept, previous?.etag, previous?.lastModified);
+      const useConditional = source.id !== "liveroads_gauteng";
+      const response = await boundedFetch(source.url, accept, useConditional ? previous?.etag : null, useConditional ? previous?.lastModified : null);
       let incidents: Incident[];
       if (response.notModified) {
         const snapshot = await env.INCIDENTS.get<{ incidents: Incident[] }>("incidents:latest", "json");
@@ -425,8 +426,8 @@ function sourceDefinition(id: PublicSourceId): SourceDefinition {
   if (!source) throw new Error("Unknown public source");
   return source;
 }
-export function parsePublicHtml(id: PublicSourceId, html: string, now = new Date()): Incident[] {
-  return parseHtml(sourceDefinition(id), html, now);
+export function parsePublicHtml(id: PublicSourceId, html: string, now = new Date(), pageUrl?: string): Incident[] {
+  return parseHtml(sourceDefinition(id), html, now, pageUrl);
 }
 export function parsePublicRss(xml: string, now = new Date(), id: "arrive_alive_rss" = "arrive_alive_rss"): Incident[] {
   return parseRss(sourceDefinition(id), xml, now);
