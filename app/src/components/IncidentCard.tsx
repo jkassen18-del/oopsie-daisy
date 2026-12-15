@@ -13,15 +13,19 @@ function timeAgo(value: string): string {
 function severityColor(severity: string): string {
   if (severity.toLowerCase() === "high") return color.danger;
   if (severity.toLowerCase() === "medium") return color.warning;
-  return color.success;
+  if (severity.toLowerCase() === "low") return color.success;
+  return color.textMuted;
 }
 
 export function IncidentCard({ incident, onPress }: { incident: Incident; onPress: () => void }) {
   const severity = severityColor(incident.severity);
+  const severityLabel = incident.severity === "high" ? "MAJOR" : incident.severity === "low" || incident.severity === "medium" ? "MINOR" : "UNKNOWN";
+  const typeLabel = incident.type.replace(/_/g, " ").toUpperCase();
+  const sourceCount = incident.sourceRefs?.length ?? 1;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${incident.roadName}, ${incident.city ?? "South Africa"}, ${incident.reportCount} confirmations, ${incident.severity} severity`}
+      accessibilityLabel={`${severityLabel} ${typeLabel}, ${incident.roadName}, ${incident.sourceLabel ?? incident.source}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
@@ -29,14 +33,14 @@ export function IncidentCard({ incident, onPress }: { incident: Incident; onPres
         <View style={styles.copy}>
           <View style={styles.locationLine}>
             <View style={[styles.severityDot, { backgroundColor: severity }]} />
-            <Text style={styles.eyebrow}>POSSIBLE ACCIDENT</Text>
+            <Text style={styles.eyebrow}>{severityLabel} · {typeLabel}</Text>
           </View>
           <Text style={styles.road}>{incident.roadName}</Text>
-          <Text style={styles.city}>{incident.city ?? "South Africa"}</Text>
+          <Text style={styles.city}>{incident.city ?? "South Africa"} · {incident.sourceLabel ?? incident.source}</Text>
         </View>
         <View style={styles.count}>
-          <Text style={styles.countValue}>{incident.reportCount}</Text>
-          <Text style={styles.countLabel}>confirmations</Text>
+          <Text style={styles.countValue}>{incident.source === "waze_apify" ? incident.reportCount : sourceCount}</Text>
+          <Text style={styles.countLabel}>{incident.source === "waze_apify" ? "confirmations" : "sources"}</Text>
         </View>
       </View>
       <View style={styles.bottom}>

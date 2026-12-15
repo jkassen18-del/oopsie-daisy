@@ -4,7 +4,7 @@
 
 - Node.js 22.13+ (Expo SDK 58 baseline), npm, and an EAS account.
 - Cloudflare account with Workers, KV and D1 access.
-- Existing Apify actor and its two-minute schedule/webhook configuration.
+- Optional existing Apify actor and its two-minute schedule/webhook configuration (not required for public-source collection).
 - An Android physical device for push testing. MapLibre is native code and does not run in Expo Go.
 
 ## Local development
@@ -62,6 +62,23 @@ npx wrangler d1 migrations apply oopsie-daisy-alerts --remote
 
 The `wrangler.toml` contains local-development binding identifiers; replace them with the actual IDs before deployment. Never commit API tokens or webhook secrets.
 
+## Public-source collection
+
+The Worker polls four public sources every minute by default:
+
+- LiveTrafficNPC public live page — https://trafficlive.co.za/live/
+- Padvark Gauteng public traffic page — https://padvark.co.za/traffic/gauteng
+- CityRadar verified road-hazards GeoJSON — https://pzdztwjcxortmzsvnoxu.supabase.co/functions/v1/public-road-hazards?verified=true (retain attribution)
+- SABC News RSS — https://www.sabcnews.com/sabcnews/feed/ (filtered for Gauteng incident terms)
+
+The adapters use HTTPS-only requests, an 8-second timeout, a 1.5 MB response limit, per-source health, ETag/Last-Modified conditional requests and exponential backoff. Incidents retain first-seen and last-seen timestamps. Text-only reports remain in the incident feed without invented coordinates; only incidents with real coordinates appear as map markers. The /sources endpoint returns source health and freshness. Set PUBLIC_SOURCES_ENABLED=false to disable public collection. The default is enabled. MOCK_MODE defaults to false so a deployed Worker serves real source incidents. For a local fixture-only demo, add MOCK_MODE=true to worker/.dev.vars; do not commit that file.
+
+Tow attendance is local to the phone: open an incident, mark En route, then Arrived and Job completed; use Not attended when the job does not proceed. Optional notes and date/status filters are available in the Jobs tab. This prototype does not sync jobs between devices.
+
+The public pages and feed are experimental sources, not official emergency dispatch. Check each publisher's current terms and robots/access policy before production use. Direct Waze Live Map and i-TRAFFIC automated extraction are not enabled; use written permission or an authorised feed. CityRadar hazards are not accidents.
+
+The scheduled Worker runs once per minute. The Android app refreshes every 30 seconds while foregrounded; Android background execution is best-effort and cannot guarantee that cadence.
+
 ## Apify wiring
 
 1. Open the existing accident actor in Apify Console.
@@ -96,7 +113,7 @@ npx wrangler deploy
 
 The Worker validates the webhook secret, resolves `actorRunId` and `resource.defaultDatasetId`, downloads the dataset, normalizes records and applies the alert pipeline. Failures are stored in `meta:lastError` and acknowledged with HTTP 200 to avoid webhook retry storms; invalid webhook secrets still receive 401.
 
-The optional 15-minute cron pulls the last successful actor dataset as a safety net. Webhook and cron overlap is protected by durable D1 per-incident/per-device claims in addition to KV alert state.
+The optional 15-minute safety-net poll pulls the last successful actor dataset. Public sources are collected separately once per minute. Webhook and cron overlap is protected by durable D1 per-incident/per-device claims in addition to KV alert state.
 
 ## Configure the app API
 

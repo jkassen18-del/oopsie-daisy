@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import type { HealthResponse, Incident } from "../types";
+import type { HealthResponse, Incident, SourceHealth } from "../types";
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_BASE ?? "http://10.0.2.2:8787").replace(/\/$/, "");
 
@@ -44,4 +44,9 @@ export async function updateDevice(token: string, thresholdOverride: number | nu
 }
 export function getAppVersion(): string {
   return Constants.expoConfig?.version ?? "1.0.0";
+}
+
+export async function getSources(): Promise<SourceHealth[]> {
+  const result = await request<{ sources: SourceHealth[] }>("/sources");
+  return result.sources;
 }

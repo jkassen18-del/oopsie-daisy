@@ -3,8 +3,9 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useRouter } from "expo-router";
 import { IncidentCard } from "../src/components/IncidentCard";
 import { BrandLogo } from "../src/components/BrandLogo";
-import { getHealth, getIncidents } from "../src/lib/api";
-import { getThresholdOverride } from "../src/lib/storage";
+import { getHealth, getIncidents, getSources } from "../src/lib/api";
+import { getCachedIncidents, getThresholdOverride, setCachedIncidents } from "../src/lib/storage";
+import type { SourceHealth } from "../src/types";
 import { brand, color, radius, space, type } from "../src/theme";
 import type { Incident } from "../src/types";
 
@@ -16,6 +17,9 @@ export default function AlertsScreen() {
   const [stale, setStale] = useState(false);
   const [threshold, setThreshold] = useState(5);
   const [error, setError] = useState<string | null>(null);
+  const [sourceSummary, setSourceSummary] = useState("Checking public sources…");
+  const [sources, setSources] = useState<SourceHealth[]>([]);
+  const [showSources, setShowSources] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -24,9 +28,20 @@ export default function AlertsScreen() {
       setThreshold(resolved);
       const result = await getIncidents(resolved);
       setIncidents(result.incidents);
-      setStale(result.stale);
+      await setCachedIncidents(result.incidents, result.fetchedAt);
+      const sourceHealth = await getSources().catch(() => []);
+      setSources(sourceHealth);
+      const healthy = sourceHealth.filter((source) => source.status === "ok").length;
+      setStale(result.stale || healthy === 0);
+      setSourceSummary(sourceHealth.length ? `${healthy}/${sourceHealth.length} sources responding` : "Source status unavailable");
       setError(null);
     } catch (e) {
+      const cached = await getCachedIncidents().catch(() => null);
+      if (cached?.incidents.length) {
+        setIncidents(cached.incidents);
+        setStale(true);
+        setSourceSummary("Offline · showing saved incidents");
+      }
       setError(e instanceof Error ? e.message : "Unable to load alerts.");
     } finally {
       setLoading(false);
@@ -36,7 +51,7 @@ export default function AlertsScreen() {
 
   useEffect(() => {
     void load();
-    const interval = setInterval(() => { void load(); }, 120_000);
+    const interval = setInterval(() => { void load(); }, 30_000);
     return () => clearInterval(interval);
   }, [load]);
 
@@ -62,26 +77,38 @@ export default function AlertsScreen() {
         <View style={styles.headingBlock}>
           <Text style={styles.kicker}>SOUTH AFRICA · LIVE FEED</Text>
           <Text style={styles.title}>A little heads-up.</Text>
-          <Text style={styles.subtitle}>Road incidents that meet your confirmation threshold.</Text>
+          <Text style={styles.subtitle}>Public-source traffic and road incidents around Gauteng.</Text>
         </View>
 
-        <View style={styles.summary}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSources }} onPress={() => setShowSources((value) => !value)} style={styles.sourceToggleRow}>
+        <View><Text style={styles.sourceToggleTitle}>PUBLIC SOURCES</Text><Text style={styles.sourceToggleSummary}>{sourceSummary}</Text></View>
+        <Text style={styles.sourceToggleAction}>{showSources ? "Hide" : "Details"}</Text>
+      </Pressable>
+      {showSources && <View style={styles.sourcesPanel}>
+        {sources.map((source) => <View key={source.id} style={styles.sourceRow}>
+          <View style={styles.sourceRowCopy}><Text style={styles.sourceName}>{source.label}</Text><Text style={styles.sourceMeta}>{source.lastSuccessAt ? "Last success " + new Date(source.lastSuccessAt).toLocaleTimeString() : "Waiting for first fetch"}</Text>{source.error ? <Text style={styles.sourceError}>{source.error}</Text> : null}</View>
+          <View style={styles.sourceStatus}><Text style={styles.sourceStatusText}>{source.status.toUpperCase()}</Text><Text style={styles.sourceCount}>{source.lastItemCount} items</Text></View>
+        </View>)}
+        {!sources.length && <Text style={styles.sourceMeta}>Source diagnostics are unavailable.</Text>}
+      </View>}
+      <View style={styles.summary}>
           <View style={styles.summaryMain}>
-            <Text style={styles.summaryLabel}>QUALIFYING INCIDENTS</Text>
+            <Text style={styles.summaryLabel}>DETECTED INCIDENTS</Text>
             {loading ? <ActivityIndicator style={styles.summaryLoader} color={brand.navy} /> : <Text style={styles.summaryCount}>{incidents.length}</Text>}
-            <Text style={styles.summaryFoot}>{threshold}+ confirmations required</Text>
+            <Text style={styles.summaryFoot}>Waze: {threshold}+ confirmations · public sources included</Text>
           </View>
           <View style={styles.summaryDivider} />
           <View style={styles.summarySide}>
             <View style={styles.liveDot} />
             <Text style={styles.summarySideTitle}>{stale ? "Delayed feed" : "Monitoring"}</Text>
-            <Text style={styles.summarySideText}>{stale ? "Last successful snapshot" : "Refreshes every 2 minutes"}</Text>
+            <Text style={styles.summarySideText}>{stale ? "Last saved snapshot" : sourceSummary}</Text>
           </View>
         </View>
 
         <View style={styles.navigation}>
           <View style={styles.activeNavigation}><Text style={styles.activeNavigationText}>Alerts</Text></View>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/map")} style={styles.navigationItem}><Text style={styles.navigationText}>Map view</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/map")} style={styles.navigationItem}><Text style={styles.navigationText}>Map</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/jobs")} style={styles.navigationItem}><Text style={styles.navigationText}>Jobs</Text></Pressable>
         </View>
 
         {stale && <View accessibilityRole="alert" style={styles.notice}><Text style={styles.noticeText}>Showing the last successful feed. Updates may be delayed.</Text></View>}
@@ -89,7 +116,7 @@ export default function AlertsScreen() {
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Nearby activity</Text>
-            <Text style={styles.sectionCaption}>Incidents meeting your threshold</Text>
+            <Text style={styles.sectionCaption}>MAJOR, MINOR and UNKNOWN reports</Text>
           </View>
           <Pressable accessibilityRole="button" onPress={() => { setRefreshing(true); void load(); }}><Text style={styles.refreshText}>Refresh</Text></Pressable>
         </View>
@@ -108,7 +135,7 @@ export default function AlertsScreen() {
           <View style={styles.emptyState}>
             <View style={styles.emptyMark}><Text style={styles.emptyMarkText}>✓</Text></View>
             <Text style={styles.stateTitle}>All clear for now</Text>
-            <Text style={styles.stateText}>No accidents currently meet your confirmation threshold.</Text>
+            <Text style={styles.stateText}>No current reports from the configured sources.</Text>
           </View>
         )}
 
@@ -134,6 +161,19 @@ const styles = StyleSheet.create({
   kicker: { color: color.textMuted, fontSize: 10, fontWeight: "800", letterSpacing: 1.5 },
   title: { color: color.text, fontSize: type.display, lineHeight: 42, fontWeight: "800", letterSpacing: -1.2, marginTop: 9 },
   subtitle: { color: color.textSecondary, fontSize: type.body, lineHeight: 23, marginTop: 8, maxWidth: 310 },
+  sourceToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 12, paddingHorizontal: 14, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, marginBottom: 8 },
+  sourceToggleTitle: { color: color.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  sourceToggleSummary: { color: color.textSecondary, fontSize: type.caption, marginTop: 4 },
+  sourceToggleAction: { color: brand.navy, fontSize: type.caption, fontWeight: "800" },
+  sourcesPanel: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, paddingHorizontal: 14, marginBottom: 14 },
+  sourceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.border },
+  sourceRowCopy: { flex: 1, paddingRight: 10 },
+  sourceName: { color: color.text, fontSize: type.caption, fontWeight: "800" },
+  sourceMeta: { color: color.textMuted, fontSize: 10, marginTop: 3 },
+  sourceError: { color: color.danger, fontSize: 10, marginTop: 3 },
+  sourceStatus: { alignItems: "flex-end" },
+  sourceStatusText: { color: color.textSecondary, fontSize: 8, fontWeight: "900", letterSpacing: 0.5 },
+  sourceCount: { color: color.textMuted, fontSize: 10, marginTop: 3 },
   summary: { flexDirection: "row", alignItems: "center", backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, padding: space.lg, marginBottom: 26 },
   summaryMain: { flex: 1 },
   summaryLabel: { color: color.textMuted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },

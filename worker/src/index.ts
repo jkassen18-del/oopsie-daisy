@@ -6,6 +6,37 @@ import { fetchDatasetItems, fetchLastSuccessfulDataset, resolveWebhookDataset } 
 import { normalizeWazeAlerts } from "./normalize";
 import { mockWazeItems } from "./mock";
 import { processPushReceipts, runIncidentPipeline } from "./pipeline";
+import { collectPublicSources, getSourceHealth } from "./public-sources";
+
+const PUBLIC_SOURCE_IDS = new Set(["trafficlive", "padvark", "cityradar", "sabc_rss"]);
+async function preserveRecent(
+  env: RuntimeEnv,
+  current: Incident[],
+  keep: (incident: Incident) => boolean,
+  now: Date,
+  maxAgeMs = 15 * 60_000
+): Promise<Incident[]> {
+  const previous = await env.INCIDENTS.get<Snapshot>("incidents:latest", "json");
+  const previousById = new Map((previous?.incidents ?? []).map((incident) => [incident.id, incident]));
+  const enriched = current.map((incident) => {
+    const prior = previousById.get(incident.id);
+    return {
+      ...incident,
+      firstSeenAt: prior?.firstSeenAt ?? prior?.reportedAt ?? incident.firstSeenAt ?? incident.fetchedAt,
+      lastSeenAt: incident.fetchedAt
+    };
+  });
+  const ids = new Set(enriched.map((incident) => incident.id));
+  const retained = (previous?.incidents ?? []).filter((incident) =>
+    keep(incident) && !ids.has(incident.id) && now.getTime() - Date.parse(incident.fetchedAt) <= maxAgeMs
+  ).map((incident) => ({
+    ...incident,
+    firstSeenAt: incident.firstSeenAt ?? incident.reportedAt ?? incident.fetchedAt,
+    lastSeenAt: incident.lastSeenAt ?? incident.fetchedAt
+  }));
+  return [...enriched, ...retained];
+}
+
 
 const app = new Hono<{ Bindings: RuntimeEnv }>();
 app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST", "PATCH", "OPTIONS"], allowHeaders: ["Content-Type", "X-Apify-Webhook-Secret", "X-Webhook-Secret"] }));
@@ -35,7 +66,19 @@ async function recordPipelineError(env: RuntimeEnv, error: unknown, context: str
 
 async function runRawPipeline(env: RuntimeEnv, items: unknown[], runId: string): Promise<void> {
   const fetchedAt = new Date();
-  const incidents = await normalizeWazeAlerts(items, fetchedAt);
+  const normalized = await normalizeWazeAlerts(items, fetchedAt);
+  const incidents = await preserveRecent(env, normalized, (item) => PUBLIC_SOURCE_IDS.has(item.source), fetchedAt);
+  await runIncidentPipeline(env, incidents, runId, fetchedAt);
+  await env.INCIDENTS.delete("meta:lastError");
+}
+
+async function runPublicPipeline(env: RuntimeEnv, runId: string): Promise<void> {
+  const fetchedAt = new Date();
+  const collected = await collectPublicSources(env, fetchedAt);
+  const failedSources = new Set<string>(collected.sources.filter((source) => source.status !== "ok").map((source) => source.id));
+  const incidents = await preserveRecent(env, collected.incidents, (item) =>
+    item.source === "waze_apify" || item.source === "mock" || failedSources.has(item.source), fetchedAt
+  );
   await runIncidentPipeline(env, incidents, runId, fetchedAt);
   await env.INCIDENTS.delete("meta:lastError");
 }
@@ -43,20 +86,22 @@ async function runRawPipeline(env: RuntimeEnv, items: unknown[], runId: string):
 async function ensureMockCycle(env: RuntimeEnv): Promise<void> {
   const cycle = Math.floor(Date.now() / 120_000);
   const runId = `mock-cycle-${cycle}`;
-  const previousRun = await env.INCIDENTS.get("meta:lastRunId");
+  const previousRun = await env.INCIDENTS.get("meta:lastMockCycleId");
   if (previousRun === runId) return;
   try {
     const fetchedAt = new Date();
     const normalized = await normalizeWazeAlerts(mockWazeItems(fetchedAt), fetchedAt);
-    const incidents = normalized.map((incident) => ({ ...incident, source: "mock" as const }));
+    const mockIncidents = normalized.map((incident) => ({ ...incident, source: "mock" as const }));
+    const incidents = await preserveRecent(env, mockIncidents, (item) => item.source !== "mock", fetchedAt);
     await runIncidentPipeline(env, incidents, runId, fetchedAt);
+    await env.INCIDENTS.put("meta:lastMockCycleId", runId);
     await env.INCIDENTS.delete("meta:lastError");
   } catch (error) { await recordPipelineError(env, error, "mock-cycle"); }
 }
 
 app.get("/health", async (c) => {
   const lastRunAt = await c.env.INCIDENTS.get("meta:lastRunAt").catch(() => null);
-  return c.json({ ok: true, version: "1.0.0", mockMode: isMock(c.env), thresholdDefault: thresholdDefault(c.env), lastRunAt });
+  return c.json({ ok: true, version: "1.1.0", mockMode: isMock(c.env), thresholdDefault: thresholdDefault(c.env), lastRunAt, publicSourcesEnabled: c.env.PUBLIC_SOURCES_ENABLED?.toLowerCase() !== "false" });
 });
 
 app.get("/incidents", async (c) => {
@@ -71,7 +116,7 @@ app.get("/incidents", async (c) => {
     const threshold = Number.isInteger(requestedThreshold) && requestedThreshold >= 1 && requestedThreshold <= 20
       ? requestedThreshold : thresholdDefault(c.env);
     const active = (snapshot?.incidents ?? []).filter((incident) => (snapshot?.missingRuns[incident.id] ?? 0) === 0);
-    const incidents = active.filter((incident) => includeBelow || incident.reportCount >= threshold).sort((a, b) => b.reportedAt.localeCompare(a.reportedAt));
+    const incidents = active.filter((incident) => includeBelow || (incident.source !== "waze_apify" && incident.source !== "mock") || incident.reportCount >= threshold).sort((a, b) => b.reportedAt.localeCompare(a.reportedAt));
     return c.json({ incidents, fetchedAt, stale });
   } catch (error) {
     await recordPipelineError(c.env, error, "get-incidents");
@@ -79,6 +124,8 @@ app.get("/incidents", async (c) => {
     return c.json({ incidents: (snapshot?.incidents ?? []).filter((incident) => (snapshot?.missingRuns[incident.id] ?? 0) === 0 && incident.reportCount >= thresholdDefault(c.env)), fetchedAt: snapshot?.fetchedAt ?? null, stale: true });
   }
 });
+
+app.get("/sources", async (c) => c.json({ sources: await getSourceHealth(c.env) }));
 
 app.get("/incidents/:id", async (c) => {
   try {
@@ -179,10 +226,14 @@ const worker = {
   async scheduled(_controller: ScheduledController, env: RuntimeEnv, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil((async () => {
       try {
-        await processPushReceipts(env);
-        if (isMock(env)) return;
-        const { runId, items } = await fetchLastSuccessfulDataset(env);
-        await runRawPipeline(env, items, runId);
+        try { await processPushReceipts(env); }
+        catch (error) { await recordPipelineError(env, error, "push-receipts"); }
+        await runPublicPipeline(env, "public-sources-" + Math.floor(Date.now() / 60_000));
+        // Optional Apify safety-net poll remains every 15 minutes; the actor webhook is still preferred.
+        if (!isMock(env) && new Date().getMinutes() % 15 === 0 && env.APIFY_TOKEN && env.APIFY_ACTOR_ID) {
+          const { runId, items } = await fetchLastSuccessfulDataset(env);
+          await runRawPipeline(env, items, runId);
+        }
       } catch (error) { await recordPipelineError(env, error, "scheduled-task"); }
     })());
   }

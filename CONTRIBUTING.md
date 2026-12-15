@@ -9,7 +9,8 @@ Thanks for helping make Oopsie Daisy a more useful road-awareness tool. Changes 
 - Location permission must remain foreground-only. Map-centre coordinates stay on-device and must not be sent to the Worker.
 - Never log or commit Expo push tokens, Apify credentials, webhook secrets or personal information.
 - `nThumbsUp` is a confirmation proxy, not independent witness count. Do not describe it as verified reports.
-- Preserve the Apify -> Cloudflare Worker -> Expo Push -> Android runtime. The Apify MCP wrapper is development-only.
+- Preserve the public-source collectors -> Cloudflare Worker -> Expo Push -> Android runtime. Apify remains optional; its MCP wrapper is development-only.
+- Direct Waze and i-TRAFFIC extraction is disabled pending written permission or an authorised feed. Keep public sources separate by type and retain provenance.
 
 ## Development workflow
 
