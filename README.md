@@ -4,27 +4,32 @@
 
 # Oopsie Daisy Alerts
 
-**A friendly heads-up for South African roads.** Oopsie Daisy is a personal Android accident-alert app that watches a Waze-based Apify feed and notifies the device when an incident reaches the configured confirmation threshold.
+**A friendly heads-up for South African roads.** Oopsie Daisy is a Johannesburg-focused road-awareness app. It collects permitted public traffic pages, RSS and verified GeoJSON hazards, with the existing Apify/Waze feed retained as an optional source.
 
 > **Safety first:** Oopsie Daisy is an information tool, not an emergency service or verified traffic authority. Information can be delayed, incomplete or inaccurate. Call **112** in an emergency. Never use the app while driving.
 
 ## What it does
 
-- Shows qualifying road incidents in a refreshable list and MapLibre map.
+- Shows MAJOR, MINOR and UNKNOWN road incidents, closures, congestion and verified road hazards in a refreshable list and MapLibre map.
+- Collects public sources once per minute and refreshes the app every 30 seconds while foregrounded.
+- Shows source health, source provenance, stale/offline state and cached incidents.
+- Lets a tow operator track En route → Arrived → Job completed, or mark Not attended, add notes and filter the timestamped local job history.
 - Opens incident details, Google Maps navigation and the phone dialler for 112.
 - Lets the device owner choose a confirmation threshold from 1–20 and toggle push alerts.
-- Sends Android alerts through Expo Push when the Apify actor detects a qualifying threshold transition.
+- Sends one-time Android alerts for newly detected recent public-source accidents and major road events; the optional Apify feed retains its per-device confirmation threshold.
 - Keeps foreground map-centre location on the device; coordinates are never sent to the Worker.
 
 ## Architecture
 
 ```text
-Apify schedule (every 2 minutes)
-  -> ACTOR.RUN.SUCCEEDED webhook
-  -> Cloudflare Worker / Hono
-  -> normalize, threshold, deduplicate (KV + D1)
-  -> Expo Push Service
-  -> Oopsie Daisy Android app
+Public RSS / HTML / GeoJSON sources (Worker cron, every minute)
+  -> bounded fetch + source-specific parsing + health/backoff
+  -> normalize + classify + cross-source dedupe (KV)
+Optional Apify actor webhook / safety-net poll
+  -> same incident pipeline
+Cloudflare Worker / Hono
+  -> incident snapshot + Expo Push Service
+  -> Oopsie Daisy Android app (30s foreground refresh)
 ```
 
 The Apify MCP wrapper is development-time tooling only. It is not shipped in the Android app or Worker.
@@ -34,7 +39,7 @@ The Apify MCP wrapper is development-time tooling only. It is not shipped in the
 | Path | Purpose |
 |---|---|
 | `app/` | Expo React Native Android application |
-| `worker/` | Cloudflare Worker, Apify webhook and Expo push pipeline |
+| `worker/` | Cloudflare Worker, public-source collectors, optional Apify webhook and Expo push pipeline |
 | `docs/` | Threat model, architecture decisions and CI notes |
 | `PROJECT.md` | Product scope, runtime and safety decisions |
 | `RUNBOOK.md` | Local setup, Apify wiring, Cloudflare and Android builds |
@@ -88,7 +93,8 @@ Never commit secrets, raw push tokens or personal location data.
 ## Safety, privacy and source caveats
 
 - `nThumbsUp` is a confirmation proxy, not a count of independent witnesses.
-- Waze scraping terms and permissions must be resolved before commercial use or wider distribution.
+- Direct Waze Live Map and i-TRAFFIC automated extraction remain disabled pending written permission or an authorised feed. Public-source adapters are experimental and must be reviewed against each publisher's terms before production use.
+- CityRadar hazards are a separate category, not accidents; attribution is retained.
 - Device-linked Expo push tokens require appropriate POPIA purpose, retention and access controls.
 - OpenStreetMap raster tiles are for low-volume prototype use and must follow the tile usage policy.
 - The app requests foreground location only and keeps map-centre coordinates locally.

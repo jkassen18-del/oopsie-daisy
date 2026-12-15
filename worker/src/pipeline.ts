@@ -57,7 +57,9 @@ export async function runIncidentPipeline(env: RuntimeEnv, incidents: Incident[]
     await env.INCIDENTS.delete(`alertState:${expiredId}`);
   }
 
-  const devices = await getDevices(env);
+  let devices: Device[] = [];
+  try { devices = await getDevices(env); }
+  catch (error) { console.error(JSON.stringify({ event: "device_lookup_failed", message: error instanceof Error ? error.message : "unknown" })); }
   const defaultValue = defaultThreshold(env);
   const pushes: PushMessage[] = [];
   const pushDevices: Device[] = [];
@@ -70,7 +72,9 @@ export async function runIncidentPipeline(env: RuntimeEnv, incidents: Incident[]
       const stateValue = await env.INCIDENTS.get(stateKey);
       const previousState = stateValue === "below" || stateValue === "alerted" ? stateValue : null;
       const staleFirstSeen = shouldSuppressStaleFirstSeen(incident, previousState, now);
-      const shouldAlert = shouldFireTransition({ previous: previousState, reportCount: incident.reportCount, threshold });
+      const isPublicIncident = incident.source !== "waze_apify" && incident.source !== "mock";
+      const publicFirstSeen = isPublicIncident && !previousState && ["accident", "closure", "stationary_vehicle"].includes(incident.type);
+      const shouldAlert = publicFirstSeen || shouldFireTransition({ previous: previousState, reportCount: incident.reportCount, threshold });
 
       if (!shouldAlert) {
         if (!previousState) await env.INCIDENTS.put(stateKey, incident.reportCount >= threshold ? "alerted" : "below", { expirationTtl: ALERT_TTL_SECONDS });
@@ -85,8 +89,8 @@ export async function runIncidentPipeline(env: RuntimeEnv, incidents: Incident[]
       if (!claimed) continue;
       pushes.push({
         to: device.token,
-        title: "Possible accident",
-        body: `${incident.roadName}, ${incident.city ?? "South Africa"} — ${incident.reportCount} confirmations`,
+        title: incident.severity === "high" ? "MAJOR ROAD INCIDENT" : incident.severity === "low" ? "MINOR ROAD INCIDENT" : "ROAD INCIDENT DETECTED",
+        body: `${incident.roadName}, ${incident.city ?? "South Africa"} — ${incident.description}`.slice(0, 170),
         data: { incidentId: incident.id },
         sound: "default",
         channelId: "accidents"

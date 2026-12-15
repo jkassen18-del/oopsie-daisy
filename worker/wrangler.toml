@@ -8,6 +8,7 @@ DEFAULT_REPORT_THRESHOLD = "5"
 MOCK_MODE = "true"
 APIFY_ACTOR_ID = ""
 ENVIRONMENT = "development"
+PUBLIC_SOURCES_ENABLED = "true"
 # Set MOCK_MODE=false in production. Set APIFY_ACTOR_ID and DEFAULT_REPORT_THRESHOLD
 # as non-secret vars. Never commit APIFY_TOKEN or APIFY_WEBHOOK_SECRET.
 # Production environment example (set the real actor ID in dashboard vars):
@@ -27,7 +28,7 @@ database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["* * * * *"]
 
 [observability]
 enabled = true

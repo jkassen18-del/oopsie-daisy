@@ -3,8 +3,8 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useRouter } from "expo-router";
 import { IncidentCard } from "../src/components/IncidentCard";
 import { BrandLogo } from "../src/components/BrandLogo";
-import { getHealth, getIncidents } from "../src/lib/api";
-import { getThresholdOverride } from "../src/lib/storage";
+import { getHealth, getIncidents, getSources } from "../src/lib/api";
+import { getCachedIncidents, getThresholdOverride, setCachedIncidents } from "../src/lib/storage";
 import { brand, color, radius, space, type } from "../src/theme";
 import type { Incident } from "../src/types";
 
@@ -16,6 +16,7 @@ export default function AlertsScreen() {
   const [stale, setStale] = useState(false);
   const [threshold, setThreshold] = useState(5);
   const [error, setError] = useState<string | null>(null);
+  const [sourceSummary, setSourceSummary] = useState("Checking public sources…");
 
   const load = useCallback(async () => {
     try {
@@ -24,9 +25,19 @@ export default function AlertsScreen() {
       setThreshold(resolved);
       const result = await getIncidents(resolved);
       setIncidents(result.incidents);
-      setStale(result.stale);
+      await setCachedIncidents(result.incidents, result.fetchedAt);
+      const sources = await getSources().catch(() => []);
+      const healthy = sources.filter((source) => source.status === "ok").length;
+      setStale(result.stale || healthy === 0);
+      setSourceSummary(sources.length ? `${healthy}/${sources.length} sources responding` : "Source status unavailable");
       setError(null);
     } catch (e) {
+      const cached = await getCachedIncidents().catch(() => null);
+      if (cached?.incidents.length) {
+        setIncidents(cached.incidents);
+        setStale(true);
+        setSourceSummary("Offline · showing saved incidents");
+      }
       setError(e instanceof Error ? e.message : "Unable to load alerts.");
     } finally {
       setLoading(false);
@@ -36,7 +47,7 @@ export default function AlertsScreen() {
 
   useEffect(() => {
     void load();
-    const interval = setInterval(() => { void load(); }, 120_000);
+    const interval = setInterval(() => { void load(); }, 30_000);
     return () => clearInterval(interval);
   }, [load]);
 
@@ -62,26 +73,27 @@ export default function AlertsScreen() {
         <View style={styles.headingBlock}>
           <Text style={styles.kicker}>SOUTH AFRICA · LIVE FEED</Text>
           <Text style={styles.title}>A little heads-up.</Text>
-          <Text style={styles.subtitle}>Road incidents that meet your confirmation threshold.</Text>
+          <Text style={styles.subtitle}>Public-source traffic and road incidents around Gauteng.</Text>
         </View>
 
         <View style={styles.summary}>
           <View style={styles.summaryMain}>
-            <Text style={styles.summaryLabel}>QUALIFYING INCIDENTS</Text>
+            <Text style={styles.summaryLabel}>DETECTED INCIDENTS</Text>
             {loading ? <ActivityIndicator style={styles.summaryLoader} color={brand.navy} /> : <Text style={styles.summaryCount}>{incidents.length}</Text>}
-            <Text style={styles.summaryFoot}>{threshold}+ confirmations required</Text>
+            <Text style={styles.summaryFoot}>Waze: {threshold}+ confirmations · public sources included</Text>
           </View>
           <View style={styles.summaryDivider} />
           <View style={styles.summarySide}>
             <View style={styles.liveDot} />
             <Text style={styles.summarySideTitle}>{stale ? "Delayed feed" : "Monitoring"}</Text>
-            <Text style={styles.summarySideText}>{stale ? "Last successful snapshot" : "Refreshes every 2 minutes"}</Text>
+            <Text style={styles.summarySideText}>{stale ? "Last saved snapshot" : sourceSummary}</Text>
           </View>
         </View>
 
         <View style={styles.navigation}>
           <View style={styles.activeNavigation}><Text style={styles.activeNavigationText}>Alerts</Text></View>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/map")} style={styles.navigationItem}><Text style={styles.navigationText}>Map view</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/map")} style={styles.navigationItem}><Text style={styles.navigationText}>Map</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/jobs")} style={styles.navigationItem}><Text style={styles.navigationText}>Jobs</Text></Pressable>
         </View>
 
         {stale && <View accessibilityRole="alert" style={styles.notice}><Text style={styles.noticeText}>Showing the last successful feed. Updates may be delayed.</Text></View>}
@@ -89,7 +101,7 @@ export default function AlertsScreen() {
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Nearby activity</Text>
-            <Text style={styles.sectionCaption}>Incidents meeting your threshold</Text>
+            <Text style={styles.sectionCaption}>MAJOR, MINOR and UNKNOWN reports</Text>
           </View>
           <Pressable accessibilityRole="button" onPress={() => { setRefreshing(true); void load(); }}><Text style={styles.refreshText}>Refresh</Text></Pressable>
         </View>
@@ -108,7 +120,7 @@ export default function AlertsScreen() {
           <View style={styles.emptyState}>
             <View style={styles.emptyMark}><Text style={styles.emptyMarkText}>✓</Text></View>
             <Text style={styles.stateTitle}>All clear for now</Text>
-            <Text style={styles.stateText}>No accidents currently meet your confirmation threshold.</Text>
+            <Text style={styles.stateText}>No current reports from the configured sources.</Text>
           </View>
         )}
 

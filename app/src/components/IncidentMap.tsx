@@ -10,16 +10,17 @@ const OSM_STYLE = {
 };
 
 export function IncidentMap({ incidents, onSelect, userCenter }: { incidents: Incident[]; onSelect: (id: string) => void; userCenter?: [number, number] | null }) {
+  const plotted = incidents.filter((incident): incident is Incident & { lat: number; lng: number } => typeof incident.lat === "number" && typeof incident.lng === "number");
   const shape = useMemo(() => ({
     type: "FeatureCollection" as const,
-    features: incidents.map((incident) => ({
+    features: plotted.map((incident) => ({
       type: "Feature" as const,
       id: incident.id,
       properties: { id: incident.id, severity: incident.severity },
       geometry: { type: "Point" as const, coordinates: [incident.lng, incident.lat] }
     }))
-  }), [incidents]);
-  const center = userCenter ?? (incidents[0] ? [incidents[0].lng, incidents[0].lat] as [number, number] : [28.0473, -26.2041] as [number, number]);
+  }), [plotted]);
+  const center = userCenter ?? (plotted[0] ? [plotted[0].lng, plotted[0].lat] as [number, number] : [28.0473, -26.2041] as [number, number]);
   return (
     <View style={styles.container}>
       <Map mapStyle={OSM_STYLE} style={StyleSheet.absoluteFill} logo attribution>

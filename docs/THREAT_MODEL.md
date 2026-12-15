@@ -2,9 +2,19 @@
 
 - Status: Initial design review; implementation still needs independent code review.
 - Date: 2026-12-13
-- Scope: Apify webhook, Worker API, KV/D1, Expo Push Service, Android client and foreground location.
+- Scope: public RSS/HTML/GeoJSON collectors, optional Apify webhook, Worker API, KV/D1, Expo Push Service, Android client and foreground location.
 
 ## Data-flow summary
+
+```text
+Public RSS / HTML / GeoJSON publishers
+  -- HTTPS GET (bounded timeout/body) --> Cloudflare Worker scheduled collector
+  -- normalized incidents + source health --> KV
+  -- Expo Push --> Android
+Optional Apify actor webhook / API remains a separate upstream.
+```
+
+
 
 ```text
 Apify actor (third party)
@@ -28,6 +38,7 @@ Android app
 | Expo push tokens | Device-linked personal data | D1, Worker-owned |
 | Per-device threshold and enabled state | Personal preference | D1 + AsyncStorage |
 | Accident coordinates and incident IDs | Public/third-party-derived location data | KV + app memory |
+| Source URLs, parser results and freshness | Public-source operational metadata | Worker + KV |
 | Foreground device location | Personal location data | AsyncStorage only; not transmitted |
 | Expo push ticket IDs | Operational metadata | D1 |
 
@@ -45,6 +56,9 @@ Android app
 | T8 | Location data is collected or transmitted beyond user expectation | High | Foreground permission only; coordinates stored locally; no Worker location API | Verify no crash/log/analytics path exports location; add privacy notice. |
 | T9 | Incorrect Waze-derived information leads to unsafe decisions | High | Disclaimer, Call 112 action, source ID, stale marker | Not verified emergency data; Waze terms and source reliability require review. |
 | T10 | Push receipt is not checked and invalid tokens continue receiving attempts | Medium | D1 receipt table and 15-minute receipt polling; delete `DeviceNotRegistered` tokens | Expo receipts can take time; Expo/FCM/APNs have no delivery SLA. |
+
+| T11 | Public source changes markup, serves oversized content or times out | Medium | HTTPS-only requests, 8-second timeout, 1.5 MB body limit, per-source backoff and health status | Parser fixtures cannot guarantee future publisher markup; review source terms and monitor zero-item responses. |
+| T12 | Incorrect heuristic labels a minor incident as MAJOR or a hazard as an accident | High | Conservative keyword classifier, separate event types, UNKNOWN fallback and visible source reason | Compare against labelled real-world samples before production; never infer casualties. |
 
 ## Required follow-up before public distribution
 

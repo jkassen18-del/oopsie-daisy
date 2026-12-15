@@ -1,0 +1,58 @@
+name: Multi-source Prototype Validation
+
+on:
+  pull_request:
+    paths:
+      - "worker/**"
+      - "app/**"
+      - "PROJECT.md"
+      - "RUNBOOK.md"
+      - "KNOWN_LIMITATIONS.md"
+  push:
+    branches:
+      - "prototype/live-incident-collectors"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multi-source-validation
+  cancel-in-progress: true
+
+jobs:
+  worker:
+    name: Worker tests and TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Worker dependencies
+        working-directory: worker
+        run: npm install --no-package-lock
+      - name: Unit tests
+        working-directory: worker
+        run: npm test
+      - name: TypeScript and Wrangler types
+        working-directory: worker
+        run: npm run typecheck
+
+  app:
+    name: Expo app typecheck and Android export
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install app dependencies
+        working-directory: app
+        run: npm install --no-package-lock
+      - name: TypeScript
+        working-directory: app
+        run: npm run typecheck
+      - name: Android bundle export
+        working-directory: app
+        run: npx expo export --platform android --output-dir dist-ci

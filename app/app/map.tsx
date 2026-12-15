@@ -12,6 +12,7 @@ export default function MapScreen() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [userCenter, setUserCenter] = useState<[number, number] | null>(null);
+  const mappedCount = incidents.filter((incident) => typeof incident.lat === "number" && typeof incident.lng === "number").length;
 
   useEffect(() => {
     let active = true;
@@ -35,8 +36,8 @@ export default function MapScreen() {
         </View>
         <Text style={styles.kicker}>SOUTH AFRICA · INCIDENT MAP</Text>
         <Text style={styles.title}>Road activity.</Text>
-        <Text style={styles.caption}>Select a marker to view incident details.</Text>
-        <View style={styles.metaRow}><View style={styles.dot} /><Text style={styles.metaText}>{incidents.length} qualifying {incidents.length === 1 ? "incident" : "incidents"}</Text><Text style={styles.attribution}>© OpenStreetMap</Text></View>
+        <Text style={styles.caption}>Only source-provided coordinates appear as pins. Text-only reports remain in Alerts.</Text>
+        <View style={styles.metaRow}><View style={styles.dot} /><Text style={styles.metaText}>{mappedCount} map pins · {incidents.length} reports</Text><Text style={styles.attribution}>© OpenStreetMap</Text></View>
       </View>
       {loading ? <View style={styles.loading}><ActivityIndicator color={brand.navy} /><Text style={styles.loadingText}>Loading incident map…</Text></View> : <IncidentMap incidents={incidents} userCenter={userCenter} onSelect={(id) => router.push({ pathname: "/incident/[id]", params: { id } })} />}
     </View>
