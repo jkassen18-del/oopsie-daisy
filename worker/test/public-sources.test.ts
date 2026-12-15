@@ -4,8 +4,16 @@ import {
   dedupePublicIncidents,
   parseCityRadarGeoJson,
   parsePublicHtml,
-  parsePublicRss
+  parsePublicRss,
+  getSourceHealth,
+  SourceBlockedError
 } from "../src/public-sources";
+import type { RuntimeEnv } from "../src/types";
+
+function padvarkPage(groups: unknown): string {
+  const flight = '7:["$","section",null,{"groups":' + JSON.stringify(groups) + '}]';
+  return "<html><body><h2>Incidents</h2><script>self.__next_f.push([1," + JSON.stringify(flight) + "])</script></body></html>";
+}
 
 const now = new Date("2026-12-15T12:00:00.000Z");
 
@@ -68,5 +76,49 @@ describe("public traffic source adapters", () => {
     const deduped = dedupePublicIncidents([first, second]);
     expect(deduped).toHaveLength(1);
     expect(deduped[0]?.sourceRefs).toHaveLength(2);
+  });
+
+  it("parses Padvark structured incident groups and keeps only major slow traffic", () => {
+    const html = padvarkPage([
+      { key: "crash", heading: "Crashes (2)", lines: [
+        { text: "Crash, The Reeds Ext 38 to Brakfontein Road", tone: "red", pill: "crash" },
+        { text: "Crash on the N1 [northbound], Rivonia Road to Malibongwe Drive", tone: "red", pill: "crash" }
+      ] },
+      { key: "roadClosed", heading: "Road closures (1)", lines: [
+        { text: "Road closed on the M57, 10th Street (M57) to 32nd Street (M57)", tone: "dark", pill: "closed" }
+      ] },
+      { key: "jam", heading: "Slow traffic (2)", lines: [
+        { text: "Slow traffic on the N12, R21 (N12) to Atlas Road (N12): about 14 minutes delay, 3.2 km", tone: "red", pill: "major" },
+        { text: "Slow traffic on the M1, Grayston to Marlboro: about 2 minutes delay", tone: "amber", pill: "minor" }
+      ] },
+      { key: "unknownKind", heading: "Other", lines: [{ text: "Something unmapped happened here", pill: "x" }] }
+    ]);
+    const incidents = parsePublicHtml("padvark", html, now);
+    expect(incidents.map((incident) => incident.type)).toEqual(["accident", "accident", "closure", "congestion"]);
+    expect(incidents[0]).toMatchObject({ source: "padvark", roadName: "The Reeds Ext 38", lat: null, lng: null });
+    expect(incidents[1]).toMatchObject({ roadName: "N1" });
+    expect(incidents[2]).toMatchObject({ roadName: "M57", severity: "high" });
+    expect(incidents[3]).toMatchObject({ roadName: "N12", severity: "unknown" });
+    expect(new Set(incidents.map((incident) => incident.id)).size).toBe(4);
+  });
+
+  it("falls back to text parsing when the Padvark payload has no incident groups", () => {
+    const incidents = parsePublicHtml("padvark", "<div>Crash on N1 Northbound after Malibongwe Drive. Left lane closed.</div>", now);
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0]).toMatchObject({ source: "padvark", type: "accident" });
+  });
+
+  it("reports a bot-verification page as blocked instead of parsing it", () => {
+    const html = "<html><title>One moment, please...</title><div>Please wait while your request is being verified...</div></html>";
+    expect(() => parsePublicHtml("padvark", html, now)).toThrow(SourceBlockedError);
+  });
+
+  it("marks TrafficLive as disabled with the reason in source health", async () => {
+    const kv = { list: async () => ({ keys: [] }), get: async () => null } as unknown as KVNamespace;
+    const sources = await getSourceHealth({ INCIDENTS: kv } as unknown as RuntimeEnv);
+    const trafficlive = sources.find((source) => source.id === "trafficlive");
+    expect(trafficlive).toMatchObject({ enabled: false, status: "disabled" });
+    expect(trafficlive?.error).toMatch(/bot-verification/);
+    expect(sources.find((source) => source.id === "padvark")?.status).not.toBe("disabled");
   });
 });

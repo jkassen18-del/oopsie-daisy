@@ -21,6 +21,8 @@ interface SourceDefinition {
   url: string;
   format: "html" | "geojson" | "rss";
   confidence: "publisher" | "aggregator" | "community" | "news";
+  /** Set when the publisher blocks automated collection; the source is skipped instead of retried. */
+  disabledReason?: string;
 }
 interface RawItem {
   title: string;
@@ -35,7 +37,10 @@ interface RawItem {
 }
 
 const SOURCES: SourceDefinition[] = [
-  { id: "trafficlive", label: "LiveTrafficNPC", url: "https://trafficlive.co.za/live/", format: "html", confidence: "publisher" },
+  {
+    id: "trafficlive", label: "LiveTrafficNPC", url: "https://trafficlive.co.za/live/", format: "html", confidence: "publisher",
+    disabledReason: "Publisher serves a bot-verification challenge to automated clients; collection disabled rather than bypassed."
+  },
   { id: "padvark", label: "Padvark Gauteng", url: "https://padvark.co.za/traffic/gauteng", format: "html", confidence: "aggregator" },
   { id: "cityradar", label: "CityRadar verified hazards", url: "https://pzdztwjcxortmzsvnoxu.supabase.co/functions/v1/public-road-hazards?verified=true", format: "geojson", confidence: "community" },
   { id: "sabc_rss", label: "SABC News RSS", url: "https://www.sabcnews.com/sabcnews/feed/", format: "rss", confidence: "news" }
@@ -162,7 +167,99 @@ function itemToIncident(source: SourceDefinition, item: RawItem, now: Date): Inc
     lastSeenAt: now.toISOString()
   };
 }
+const BOT_CHALLENGE = /request is being verified|checking your browser|cf-challenge|captcha/i;
+export class SourceBlockedError extends Error {}
+
+/** Decodes the Next.js React Server Components payload embedded as self.__next_f.push([1,"..."]) chunks. */
+function nextFlightPayload(html: string): string {
+  const parts: string[] = [];
+  for (const match of html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)) {
+    try { parts.push(JSON.parse(match[1]) as string); } catch { /* skip malformed chunk */ }
+  }
+  return parts.join("");
+}
+/** Returns the JSON array that starts at `start`, honouring brackets inside strings. */
+function sliceJsonArray(text: string, start: number): string | null {
+  let depth = 0;
+  let inString = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (char === "\\") index += 1;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "[") depth += 1;
+    else if (char === "]") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, index + 1);
+    }
+  }
+  return null;
+}
+const PADVARK_KINDS: Record<string, Pick<RawItem, "kind" | "severity" | "severityReason"> | "classify"> = {
+  crash: "classify",
+  accident: "classify",
+  roadClosed: { kind: "closure", severity: "high", severityReason: "Padvark lists this as a road closure." },
+  laneClosed: { kind: "closure", severity: "unknown", severityReason: "Padvark lists a lane closure; full-road impact not stated." },
+  brokenDown: { kind: "stationary_vehicle", severity: "low", severityReason: "Padvark lists a broken-down vehicle; no injury severity inferred." },
+  roadworks: { kind: "roadwork", severity: "unknown", severityReason: "Padvark lists roadworks; no accident severity inferred." },
+  danger: { kind: "road_hazard", severity: "unknown", severityReason: "Padvark lists dangerous conditions." },
+  flooding: { kind: "road_hazard", severity: "unknown", severityReason: "Padvark lists flooding." },
+  fog: { kind: "road_hazard", severity: "unknown", severityReason: "Padvark lists fog." },
+  rain: { kind: "road_hazard", severity: "unknown", severityReason: "Padvark lists rain." },
+  ice: { kind: "road_hazard", severity: "unknown", severityReason: "Padvark lists ice." },
+  wind: { kind: "road_hazard", severity: "unknown", severityReason: "Padvark lists strong wind." },
+  jam: { kind: "congestion", severity: "unknown", severityReason: "Padvark rates this slow traffic as major; not classified as an accident." }
+};
+/** Location phrase from Padvark text such as "Crash, A Road to B Street" when no route number is present. */
+function padvarkLocation(text: string): string | null {
+  const match = text.match(/^[^,]+,\s*(.+?)(?:\s+to\s+|:|$)/);
+  return match?.[1]?.trim().slice(0, 80) || null;
+}
+/** Parses Padvark's structured incident groups ({key, lines: [{text, pill}]}); returns null when absent. */
+function parsePadvarkGroups(source: SourceDefinition, html: string, now: Date): Incident[] | null {
+  const payload = nextFlightPayload(html);
+  const marker = payload.indexOf('"groups":[');
+  if (marker < 0) return null;
+  const json = sliceJsonArray(payload, marker + '"groups":'.length);
+  if (!json) return null;
+  let groups: unknown;
+  try { groups = JSON.parse(json) as unknown; } catch { return null; }
+  if (!Array.isArray(groups)) return null;
+  const incidents: Incident[] = [];
+  for (const groupValue of groups) {
+    const group = record(groupValue);
+    const key = asText(group?.key);
+    const mapping = PADVARK_KINDS[key];
+    if (!mapping || !Array.isArray(group?.lines)) continue;
+    for (const lineValue of group.lines.slice(0, 200)) {
+      const line = record(lineValue);
+      const text = asText(line?.text);
+      const pill = asText(line?.pill).toLowerCase();
+      if (text.length < 8) continue;
+      if (key === "jam" && pill !== "major") continue;
+      const classified = mapping === "classify" ? classify(text, text) : mapping;
+      const incident = itemToIncident(source, {
+        title: text.slice(0, 180), description: text.slice(0, 500), url: source.url,
+        reportedAt: now.toISOString(), lat: null, lng: null, ...classified
+      }, now);
+      if (incident.roadName === "Road location not specified") incident.roadName = padvarkLocation(text) ?? incident.roadName;
+      incidents.push(incident);
+      if (incidents.length >= 150) return incidents;
+    }
+  }
+  return incidents;
+}
 function parseHtml(source: SourceDefinition, html: string, now: Date): Incident[] {
+  if (BOT_CHALLENGE.test(html.slice(0, 20_000)) && !/__next_f/.test(html.slice(0, 20_000))) {
+    throw new SourceBlockedError("Publisher returned a bot-verification page; not bypassed");
+  }
+  if (source.id === "padvark") {
+    const structured = parsePadvarkGroups(source, html, now);
+    if (structured) return structured;
+  }
   const visible = stripMarkup(html);
   const lines = visible.split(/[\r\n]+/).map((line) => line.trim()).filter((line) => line.length > 20);
   const candidates = lines.filter((line) => isIncidentText(line) && (source.id === "trafficlive" || source.id === "padvark" || isGauteng(line)));
@@ -269,6 +366,13 @@ async function boundedFetch(url: string, accept: string, etag?: string | null, l
     clearTimeout(timer);
   }
 }
+function disabledHealth(source: SourceDefinition): SourceHealth {
+  return {
+    id: source.id, label: source.label, enabled: false, status: "disabled", lastAttemptAt: null,
+    lastSuccessAt: null, lastItemCount: 0, consecutiveFailures: 0, nextAttemptAt: null,
+    error: source.disabledReason ?? null, etag: null, lastModified: null
+  };
+}
 function backoffMs(failures: number): number {
   return Math.min(RETRY_MAX_MS, RETRY_BASE_MS * (2 ** Math.max(0, Math.min(failures - 1, 8))));
 }
@@ -286,6 +390,11 @@ export async function collectPublicSources(env: RuntimeEnv, now = new Date()): P
     })) };
   }
   const results = await Promise.all(SOURCES.map(async (source) => {
+    if (source.disabledReason) {
+      const health = disabledHealth(source);
+      await writeHealth(env, health);
+      return { incidents: [] as Incident[], health };
+    }
     const previous = await readHealth(env, source);
     const nextAttempt = previous?.nextAttemptAt ? Date.parse(previous.nextAttemptAt) : 0;
     if (nextAttempt > now.getTime()) {
@@ -317,7 +426,8 @@ export async function collectPublicSources(env: RuntimeEnv, now = new Date()): P
       return { incidents, health };
     } catch (error) {
       const failures = (previous?.consecutiveFailures ?? 0) + 1;
-      const retryAt = new Date(now.getTime() + backoffMs(failures)).toISOString();
+      const delay = error instanceof SourceBlockedError ? RETRY_MAX_MS : backoffMs(failures);
+      const retryAt = new Date(now.getTime() + delay).toISOString();
       const health: SourceHealth = {
         id: source.id, label: source.label, enabled: true, status: "degraded", lastAttemptAt: attemptedAt,
         lastSuccessAt: previous?.lastSuccessAt ?? null, lastItemCount: previous?.lastItemCount ?? 0,
@@ -403,7 +513,7 @@ export async function getSourceHealth(env: RuntimeEnv): Promise<SourceHealth[]> 
     const value = await env.INCIDENTS.get<SourceHealth>(key.name, "json");
     if (value) byId.set(value.id, value);
   }
-  return SOURCES.map((source) => byId.get(source.id) ?? ({
+  return SOURCES.map((source) => source.disabledReason ? disabledHealth(source) : byId.get(source.id) ?? ({
     id: source.id, label: source.label, enabled: env.PUBLIC_SOURCES_ENABLED?.toLowerCase() !== "false",
     status: env.PUBLIC_SOURCES_ENABLED?.toLowerCase() === "false" ? "disabled" : "degraded",
     lastAttemptAt: null, lastSuccessAt: null, lastItemCount: 0, consecutiveFailures: 0, nextAttemptAt: null,

@@ -5,7 +5,7 @@ import {
 } from "../src/public-sources";
 
 const sources = [
-  { id: "trafficlive", url: "https://trafficlive.co.za/live/", format: "html" },
+  // trafficlive is disabled in src/public-sources.ts: the publisher serves a bot-verification challenge.
   { id: "padvark", url: "https://padvark.co.za/traffic/gauteng", format: "html" },
   { id: "cityradar", url: "https://pzdztwjcxortmzsvnoxu.supabase.co/functions/v1/public-road-hazards?verified=true", format: "geojson" },
   { id: "sabc_rss", url: "https://www.sabcnews.com/sabcnews/feed/", format: "rss" }
@@ -40,6 +40,7 @@ async function main(): Promise<void> {
           ? parsePublicRss(text, now).length
           : parseCityRadarGeoJson(JSON.parse(text) as unknown, now).length;
       process.stdout.write(source.id + ": HTTP " + response.status + ", parsed " + count + " incident/hazard records\n");
+      if (count === 0) process.stdout.write(source.id + ": WARNING parser returned zero records; check page structure\n");
     } catch (error) {
       failures += 1;
       process.stdout.write(source.id + ": ERROR " + (error instanceof Error ? error.message : "unknown error") + "\n");
