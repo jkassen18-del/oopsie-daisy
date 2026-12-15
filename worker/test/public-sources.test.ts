@@ -33,14 +33,21 @@ describe("public traffic source adapters", () => {
 
   it("extracts Gauteng accident articles from RSS and preserves article links", () => {
     const rss = "<rss><channel><item><title>Fatal crash on the M1 in Sandton</title><description>Emergency services are responding in Gauteng.</description><link>https://news.example.test/m1-crash</link><pubDate>Tue, 15 Dec 2026 11:45:00 GMT</pubDate></item></channel></rss>";
-    const incidents = parsePublicRss(rss, now);
+    const incidents = parsePublicRss(rss, now, "arrive_alive_rss");
     expect(incidents).toHaveLength(1);
     expect(incidents[0]).toMatchObject({
-      source: "sabc_rss",
+      source: "arrive_alive_rss",
       severity: "high",
       roadName: "M1",
       sourceUrl: "https://news.example.test/m1-crash"
     });
+  });
+
+  it("parses Live Roads SAST timestamps and drops stale Gauteng closures", () => {
+    const html = "<li>N3 Johannesburg to Durban Accident on the N3 between Geldenhuys Interchange and Elands Interchange. Since Tue 15 Dec, 13:50 SAST. Updated 24 min ago.</li><li>R21 Incident Closed on the R21 since 20 Nov 2024, 18:34 SAST.</li>";
+    const incidents = parsePublicHtml("liveroads_gauteng", html, now);
+    expect(incidents).toHaveLength(1);
+    expect(Date.parse(incidents[0]!.reportedAt)).toBe(Date.parse("2026-12-15T11:50:00.000Z"));
   });
 
   it("supports Arrive Alive road-safety RSS and keeps Gauteng-only articles", () => {

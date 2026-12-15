@@ -1,6 +1,6 @@
 import type { Incident, RuntimeEnv, Severity } from "./types";
 
-export type PublicSourceId = "trafficlive" | "padvark" | "cityradar" | "sabc_rss" | "arrive_alive_rss" | "enca_rss";
+export type PublicSourceId = "trafficlive" | "padvark" | "cityradar" | "arrive_alive_rss" | "liveroads_gauteng";
 export interface SourceHealth {
   id: PublicSourceId;
   label: string;
@@ -38,9 +38,8 @@ const SOURCES: SourceDefinition[] = [
   { id: "trafficlive", label: "LiveTrafficNPC", url: "https://trafficlive.co.za/live/", format: "html", confidence: "publisher" },
   { id: "padvark", label: "Padvark Gauteng", url: "https://padvark.co.za/traffic/gauteng", format: "html", confidence: "aggregator" },
   { id: "cityradar", label: "CityRadar verified hazards", url: "https://pzdztwjcxortmzsvnoxu.supabase.co/functions/v1/public-road-hazards?verified=true", format: "geojson", confidence: "community" },
-  { id: "sabc_rss", label: "SABC South Africa RSS", url: "https://www.sabcnews.com/sabcnews/category/south-africa/feed/", format: "rss", confidence: "news" },
   { id: "arrive_alive_rss", label: "Arrive Alive road-safety RSS", url: "https://www.arrivealive.co.za/rss/rsswritedynamic.aspx", format: "rss", confidence: "publisher" },
-  { id: "enca_rss", label: "eNCA news RSS", url: "https://www.enca.com/rss", format: "rss", confidence: "news" }
+  { id: "liveroads_gauteng", label: "Live Roads Gauteng (SANRAL/TomTom credited)", url: "https://liveroads.co.za/province/gauteng", format: "html", confidence: "aggregator" }
 ];
 const MAX_BYTES = 1_500_000;
 const TIMEOUT_MS = 8_000;
@@ -74,6 +73,19 @@ function parseDate(value: string, fallback: Date): string {
 function parseDateFromText(value: string, now: Date): string {
   const iso = value.match(/\b20\d{2}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?\b/);
   if (iso) return parseDate(iso[0], now);
+  const monthIndex = (month: string) => ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(month.slice(0, 3).toLowerCase());
+  const sast = value.match(/\bsince\s+(?:(?:mon|tue|wed|thu|fri|sat|sun)\s+)?(\d{1,2})\s+([a-z]{3,9})\s*(\d{4})?,?\s+(\d{1,2}):(\d{2})\s*SAST\b/i)
+    ?? value.match(/\buntil\s+(?:(?:mon|tue|wed|thu|fri|sat|sun)\s+)?(\d{1,2})\s+([a-z]{3,9})\s*(\d{4})?,?\s+(\d{1,2}):(\d{2})\s*SAST\b/i);
+  if (sast) {
+    const [, day, month, yearText, hour, minute] = sast;
+    const monthNumber = monthIndex(month);
+    if (monthNumber >= 0) {
+      let year = Number(yearText ?? now.getUTCFullYear());
+      let result = new Date(Date.UTC(year, monthNumber, Number(day), Number(hour) - 2, Number(minute)));
+      if (!yearText && result.getTime() > now.getTime() + 24 * 60 * 60_000) result = new Date(Date.UTC(year - 1, monthNumber, Number(day), Number(hour) - 2, Number(minute)));
+      return result.toISOString();
+    }
+  }
   const numeric = value.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\s+(\d{1,2}):(\d{2})\b/);
   if (numeric) {
     const [, day, month, year, hour, minute] = numeric;
@@ -85,6 +97,12 @@ function parseDateFromText(value: string, now: Date): string {
     const unit = relative[2].toLowerCase();
     const delta = /^(?:h|hr|hrs|hour|hours)$/.test(unit) ? amount * 60 * 60_000 : amount * 60_000;
     return new Date(now.getTime() - delta).toISOString();
+  }
+  const dateOnly = value.match(/\b(\d{1,2})\s+([a-z]{3,9})\s+(20\d{2})\b/i);
+  if (dateOnly) {
+    const [, day, month, year] = dateOnly;
+    const monthNumber = monthIndex(month);
+    if (monthNumber >= 0) return new Date(Date.UTC(Number(year), monthNumber, Number(day), -2, 0)).toISOString();
   }
   const yesterday = value.match(/\byesterday\b[^\d]*(\d{1,2}):(\d{2})/i);
   if (yesterday) {
@@ -100,39 +118,11 @@ function parseDateFromText(value: string, now: Date): string {
   }
   return now.toISOString();
 }
-function classify(title: string, description: string): Pick<RawItem, "kind" | "severity" | "severityReason"> {
-  const text = (title + " " + description).toLowerCase();
-  if (/pothole|sinkhole|road damage|broken streetlight|traffic signal|damaged signage|missing sign/.test(text)) {
-    return { kind: "road_hazard", severity: "unknown", severityReason: "Verified road-hazard report; accident severity is not applicable." };
-  }
-  if (/roadwork|road works|construction|maintenance/.test(text)) {
-    return { kind: "roadwork", severity: "unknown", severityReason: "Roadworks reported; no accident severity inferred." };
-  }
-  if (/road closed|closure|all lanes closed|fully closed|blocked in both directions/.test(text)) {
-    return { kind: "closure", severity: "high", severityReason: "Explicit road-closure wording in the source." };
-  }
-  if (/stationary vehicle|broken[- ]down vehicle|vehicle breakdown/.test(text)) {
-    return { kind: "stationary_vehicle", severity: "low", severityReason: "Stationary or broken-down vehicle reported; no injury severity inferred." };
-  }
-  if (/queue|congestion|heavy traffic|slow traffic|standstill/.test(text) && !/crash|accident|collision/.test(text)) {
-    return { kind: "congestion", severity: "unknown", severityReason: "Traffic congestion report; not classified as an accident." };
-  }
-  if (/fatal|death|died|multiple vehicle|multi[- ]vehicle|rollover|overturned|entrapped|trapped|serious crash|major crash|all lanes blocked|multiple lanes closed|\b[2-9] lanes? (?:of \d+ )?closed|truck fire/.test(text)) {
-    return { kind: "accident", severity: "high", severityReason: "Explicit severe-incident wording in the source; unverified by Oopsie Daisy." };
-  }
-  if (/crash|accident|collision|mva|motor vehicle accident/.test(text)) {
-    if (/minor|one vehicle|single vehicle|shoulder|left lane|right lane|one lane|single lane|off the road|no injuries reported/.test(text)) {
-      return { kind: "accident", severity: "low", severityReason: "Source describes a limited or minor incident; unverified by Oopsie Daisy." };
-    }
-    return { kind: "accident", severity: "unknown", severityReason: "Accident reported, but the source does not provide enough detail to classify severity." };
-  }
-  return { kind: "congestion", severity: "unknown", severityReason: "Traffic item detected; event type needs confirmation." };
-}
 function isGauteng(text: string): boolean {
   return /gauteng|johannesburg|joburg|sandton|midrand|centurion|pretoria|tshwane|kempton park|germiston|roodepoort|randburg|bedfordview|edenvale|boksburg|benoni|alberton|soweto|fourways|rosebank|rivonia|lynnwood|hatfield|menlyn|mamelodi|waterkloof|brooklyn|brakpan|springs|krugersdorp|randfontein|vereeniging|east rand|west rand/i.test(text);
 }
 function isIncidentText(text: string): boolean {
-  return /crash|accident|collision|mva|motor vehicle accident|road closed|closure|lane(s)? closed|stationary vehicle|vehicle breakdown|roadwork|road works|pothole|sinkhole|road damage|traffic signal|congestion|standstill|queue/i.test(text);
+  return /crash|accident|collision|mva|motor vehicle accident|road closed|closure|lane(s)? closed|stationary vehicle|vehicle breakdown|breakdown|roadwork|road works|heavy traffic|slow traffic|pothole|sinkhole|road damage|traffic signal|congestion|standstill|queue|\\bincident\\b|\\bclosed\\b/i.test(text);
 }
 function roadFrom(text: string): string {
   const match = text.match(/\b(?:N|R|M)\s?\d{1,3}[A-Z]?\b/i);
@@ -167,7 +157,7 @@ function itemToIncident(source: SourceDefinition, item: RawItem, now: Date): Inc
 function parseHtml(source: SourceDefinition, html: string, now: Date): Incident[] {
   const visible = stripMarkup(html);
   const lines = visible.split(/[\r\n]+/).map((line) => line.trim()).filter((line) => line.length > 20);
-  const candidates = lines.filter((line) => isIncidentText(line) && (source.id === "trafficlive" || source.id === "padvark" || isGauteng(line)));
+  const candidates = lines.filter((line) => isIncidentText(line) && (source.id === "trafficlive" || source.id === "padvark" || source.id === "liveroads_gauteng" || isGauteng(line)));
   const unique = [...new Set(candidates)].slice(0, 100);
   return unique.map((line) => {
     const classified = classify(line, line);
@@ -175,6 +165,10 @@ function parseHtml(source: SourceDefinition, html: string, now: Date): Incident[
       title: line.slice(0, 180), description: line.slice(0, 500), url: source.url,
       reportedAt: parseDateFromText(line, now), lat: null, lng: null, ...classified
     }, now);
+  }).filter((incident) => {
+    const age = now.getTime() - Date.parse(incident.reportedAt);
+    const maxAge = incident.type === "roadwork" || incident.type === "closure" ? 30 * 24 * 60 * 60_000 : incident.type === "accident" ? 24 * 60 * 60_000 : 6 * 60 * 60_000;
+    return age >= -5 * 60_000 && age <= maxAge;
   });
 }
 function xmlValue(block: string, tag: string): string {
@@ -382,7 +376,7 @@ function sourceDefinition(id: PublicSourceId): SourceDefinition {
 export function parsePublicHtml(id: PublicSourceId, html: string, now = new Date()): Incident[] {
   return parseHtml(sourceDefinition(id), html, now);
 }
-export function parsePublicRss(xml: string, now = new Date(), id: "sabc_rss" | "arrive_alive_rss" | "enca_rss" = "sabc_rss"): Incident[] {
+export function parsePublicRss(xml: string, now = new Date(), id: "arrive_alive_rss" = "arrive_alive_rss"): Incident[] {
   return parseRss(sourceDefinition(id), xml, now);
 }
 export function parseCityRadarGeoJson(payload: unknown, now = new Date()): Incident[] {

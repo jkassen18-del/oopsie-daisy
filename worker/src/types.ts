@@ -1,6 +1,6 @@
 export type Severity = "low" | "medium" | "high" | "unknown";
 export type IncidentKind = "accident" | "road_hazard" | "closure" | "congestion" | "roadwork" | "stationary_vehicle";
-export type IncidentSource = "waze_apify" | "mock" | "trafficlive" | "padvark" | "cityradar" | "sabc_rss" | "arrive_alive_rss" | "enca_rss";
+export type IncidentSource = "waze_apify" | "mock" | "trafficlive" | "padvark" | "cityradar" | "arrive_alive_rss" | "liveroads_gauteng";
 export interface SourceReference { source: string; label: string; url: string; }
 export interface Incident {
   id: string;

@@ -8,9 +8,8 @@ const sources = [
   { id: "trafficlive", url: "https://trafficlive.co.za/live/", format: "html" },
   { id: "padvark", url: "https://padvark.co.za/traffic/gauteng", format: "html" },
   { id: "cityradar", url: "https://pzdztwjcxortmzsvnoxu.supabase.co/functions/v1/public-road-hazards?verified=true", format: "geojson" },
-  { id: "sabc_rss", url: "https://www.sabcnews.com/sabcnews/category/south-africa/feed/", format: "rss" },
   { id: "arrive_alive_rss", url: "https://www.arrivealive.co.za/rss/rsswritedynamic.aspx", format: "rss" },
-  { id: "enca_rss", url: "https://www.enca.com/rss", format: "rss" }
+  { id: "liveroads_gauteng", url: "https://liveroads.co.za/province/gauteng", format: "html" }
 ] as const;
 const MAX_BYTES = 1_500_000;
 

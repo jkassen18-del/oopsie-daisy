@@ -8,7 +8,7 @@ import { mockWazeItems } from "./mock";
 import { processPushReceipts, runIncidentPipeline } from "./pipeline";
 import { collectPublicSources, getSourceHealth } from "./public-sources";
 
-const PUBLIC_SOURCE_IDS = new Set(["trafficlive", "padvark", "cityradar", "sabc_rss", "arrive_alive_rss", "enca_rss"]);
+const PUBLIC_SOURCE_IDS = new Set(["trafficlive", "padvark", "cityradar", "arrive_alive_rss", "liveroads_gauteng"]);
 async function preserveRecent(
   env: RuntimeEnv,
   current: Incident[],

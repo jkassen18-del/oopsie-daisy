@@ -64,14 +64,13 @@ The `wrangler.toml` contains local-development binding identifiers; replace them
 
 ## Public-source collection
 
-The Worker polls six public sources every minute by default:
+The Worker polls five public sources every minute by default:
 
 - LiveTrafficNPC public live page — https://trafficlive.co.za/live/
 - Padvark Gauteng public traffic page — https://padvark.co.za/traffic/gauteng
 - CityRadar verified road-hazards GeoJSON — https://pzdztwjcxortmzsvnoxu.supabase.co/functions/v1/public-road-hazards?verified=true (retain attribution)
-- SABC South Africa RSS — https://www.sabcnews.com/sabcnews/category/south-africa/feed/ (filtered for Gauteng incident terms)
 - Arrive Alive road-safety RSS — https://www.arrivealive.co.za/rss/rsswritedynamic.aspx (filtered for Gauteng incident terms)
-- eNCA RSS — https://www.enca.com/rss (filtered for Gauteng incident terms)
+- Live Roads Gauteng — https://liveroads.co.za/province/gauteng (public aggregator page; credits SANRAL/TomTom)
 
 The adapters use HTTPS-only requests, an 8-second timeout, a 1.5 MB response limit, per-source health, ETag/Last-Modified conditional requests and exponential backoff. Incidents retain first-seen and last-seen timestamps. Text-only reports remain in the incident feed without invented coordinates; only incidents with real coordinates appear as map markers. The /sources endpoint returns source health and freshness. Set PUBLIC_SOURCES_ENABLED=false to disable public collection. The default is enabled. MOCK_MODE defaults to false so a deployed Worker serves real source incidents. For a local fixture-only demo, add MOCK_MODE=true to worker/.dev.vars; do not commit that file.
 
