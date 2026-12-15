@@ -44,8 +44,8 @@ describe("public traffic source adapters", () => {
   });
 
   it("parses Live Roads SAST timestamps and drops stale Gauteng closures", () => {
-    const html = "<header>Gauteng Traffic Now: Accidents, Road Works and Cameras</header><nav>Live Roads Gauteng Western Cape KZN N1 N3 Cameras Road works</nav><li>N3 Johannesburg to Durban Accident on the N3 between Geldenhuys Interchange and Elands Interchange. Since Tue 15 Dec, 13:50 SAST. Updated 24 min ago.</li><li>R21 Incident Closed on the R21 since 20 Nov 2024, 18:34 SAST.</li>";
-    const incidents = parsePublicHtml("liveroads_gauteng", html, now);
+    const html = "<header>Gauteng Traffic Now: Accidents, Road Works and Cameras</header><nav>Live Roads Gauteng Western Cape KZN N1 N3 Cameras Road works</nav><li>N3 Johannesburg to Durban Accident on the N3 between Geldenhuys Interchange and Elands Interchange. Since Tue 15 Dec, 13:50 SAST. Updated 24 min ago.</li><li>R21 Incident Closed in Kempton Park on the R21 since 20 Nov 2024, 18:34 SAST.</li>";
+    const incidents = parsePublicHtml("liveroads_gauteng", html, now, "https://liveroads.co.za/road/n3");
     expect(incidents).toHaveLength(1);
     expect(Date.parse(incidents[0]!.reportedAt)).toBe(Date.parse("2026-12-15T11:50:00.000Z"));
   });

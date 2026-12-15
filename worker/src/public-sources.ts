@@ -181,13 +181,13 @@ function itemToIncident(source: SourceDefinition, item: RawItem, now: Date): Inc
     lastSeenAt: now.toISOString()
   };
 }
-function parseHtml(source: SourceDefinition, html: string, now: Date): Incident[] {
+function parseHtml(source: SourceDefinition, html: string, now: Date, pageUrl = source.url): Incident[] {
   const visible = stripMarkup(html);
   const lines = visible.split(/[\r\n]+/).map((line) => line.trim()).filter((line) => line.length > 20);
   const candidates = lines.filter((line) => {
     if (!isIncidentText(line)) return false;
     if (source.id === "trafficlive") return true;
-    if (source.id === "liveroads_gauteng") return hasRoadCode(line) && /\b(since|until|updated)\b/i.test(line);
+    if (source.id === "liveroads_gauteng") return hasRoadCode(line) && isGauteng(line) && /\b(since|until|updated)\b/i.test(line);
     if (source.id === "padvark") return (isGauteng(line) || hasRoadCode(line)) && !/live speeds and incidents anywhere|search for a town|tap a road/i.test(line);
     return isGauteng(line);
   });
@@ -195,7 +195,7 @@ function parseHtml(source: SourceDefinition, html: string, now: Date): Incident[
   return unique.map((line) => {
     const classified = classify(line, line);
     return itemToIncident(source, {
-      title: line.slice(0, 180), description: line.slice(0, 500), url: source.url,
+      title: line.slice(0, 180), description: line.slice(0, 500), url: pageUrl,
       reportedAt: parseDateFromText(line, now), lat: null, lng: null, ...classified
     }, now);
   }).filter((incident) => {
@@ -336,7 +336,26 @@ export async function collectPublicSources(env: RuntimeEnv, now = new Date()): P
       }
       if (source.format === "geojson") incidents = parseGeoJson(source, JSON.parse(response.text) as unknown, now);
       else if (source.format === "rss") incidents = parseRss(source, response.text, now);
-      else incidents = parseHtml(source, response.text, now);
+      else {
+        incidents = parseHtml(source, response.text, now);
+        if (source.id === "liveroads_gauteng") {
+          const roadSlugs = [...new Set([...response.text.matchAll(/href=["']\/road\/([a-z0-9-]+)["']/gi)].map((match) => match[1]))].slice(0, 5);
+          const roadPages = await Promise.all(roadSlugs.map(async (slug) => {
+            const roadUrl = new URL("/road/" + slug, source.url).toString();
+            try {
+              const roadResponse = await boundedFetch(roadUrl, "text/html");
+              return parseHtml(source, roadResponse.text, now, roadUrl);
+            } catch {
+              return [] as Incident[];
+            }
+          }));
+          const seen = new Set(incidents.map((incident) => normalizeIncidentText(incident.description)));
+          for (const incident of roadPages.flat()) {
+            const key = normalizeIncidentText(incident.description);
+            if (!seen.has(key)) { incidents.push(incident); seen.add(key); }
+          }
+        }
+      }
       const health: SourceHealth = {
         id: source.id, label: source.label, enabled: true, status: "ok", lastAttemptAt: attemptedAt,
         lastSuccessAt: attemptedAt, lastItemCount: incidents.length, consecutiveFailures: 0, nextAttemptAt: null, error: null,

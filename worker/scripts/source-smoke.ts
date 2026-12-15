@@ -62,11 +62,12 @@ async function main(): Promise<void> {
           const roadController = new AbortController();
           const roadTimeout = setTimeout(() => roadController.abort(), 6_000);
           try {
-            const roadResponse = await fetch(new URL("/road/" + slug, finalUrl).toString(), { headers: { "user-agent": "OopsieDaisy-Prototype-SourceSmoke/1.0" }, signal: roadController.signal });
+            const roadUrl = new URL("/road/" + slug, finalUrl).toString();
+            const roadResponse = await fetch(roadUrl, { headers: { "user-agent": "OopsieDaisy-Prototype-SourceSmoke/1.0" }, signal: roadController.signal });
             if (!roadResponse.ok) return slug + ": HTTP " + roadResponse.status;
             const roadHtml = await roadResponse.text();
             if (new TextEncoder().encode(roadHtml).byteLength > MAX_BYTES) return slug + ": response exceeds 1.5 MB";
-            const roadIncidents = parsePublicHtml("liveroads_gauteng", roadHtml, now);
+            const roadIncidents = parsePublicHtml("liveroads_gauteng", roadHtml, now, roadUrl);
             return slug + ": " + roadIncidents.length + " " + roadIncidents.slice(0, 1).map((incident) => incident.description.slice(0, 100)).join("");
           } catch (error) {
             return slug + ": " + (error instanceof Error ? error.message : "fetch failed");
