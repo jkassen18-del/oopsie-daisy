@@ -135,9 +135,10 @@ function classify(title: string, description: string): Pick<RawItem, "kind" | "s
   let kind: Incident["type"] = "accident";
   if (/pothole|sinkhole|road damage|damaged signage|broken streetlight|traffic signal|road hazard/.test(text)) kind = "road_hazard";
   else if (/road ?works|roadwork|construction|maintenance/.test(text)) kind = "roadwork";
-  else if (/road closed|fully closed|all lanes closed|closure|lane(s)? closed|blocked|\bclosed\b/.test(text)) kind = "closure";
   else if (/stationary vehicle|breakdown|stalled vehicle/.test(text)) kind = "stationary_vehicle";
   else if (/heavy traffic|slow traffic|congestion|standstill|queue/.test(text)) kind = "congestion";
+  else if (/accident|crash|collision|mva/.test(text)) kind = "accident";
+  else if (/road closed|fully closed|all lanes closed|closure|lane(s)? closed|blocked|\bclosed\b/.test(text)) kind = "closure";
 
   const high = /fatal|fatality|death|multi[- ]vehicle|multiple vehicles|rollover|overturned|all lanes (?:are )?closed|fully closed|road closed|road completely closed|major crash|serious crash|severe crash/.test(text);
   const medium = /two lanes closed|multiple lanes closed|\b[2-9] lanes?\b|moderate impact|significant delays|emergency services responding/.test(text);
