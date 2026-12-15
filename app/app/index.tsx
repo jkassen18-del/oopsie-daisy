@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useRouter } from "expo-router";
 import { IncidentCard } from "../src/components/IncidentCard";
 import { BrandLogo } from "../src/components/BrandLogo";
+import { SourceStatusList, healthySourceCount, sourceSummary as summarizeSources } from "../src/components/SourceStatusList";
 import { getHealth, getIncidents, getSources } from "../src/lib/api";
 import { getCachedIncidents, getThresholdOverride, setCachedIncidents } from "../src/lib/storage";
 import type { SourceHealth } from "../src/types";
@@ -31,9 +32,8 @@ export default function AlertsScreen() {
       await setCachedIncidents(result.incidents, result.fetchedAt);
       const sourceHealth = await getSources().catch(() => []);
       setSources(sourceHealth);
-      const healthy = sourceHealth.filter((source) => source.status === "ok").length;
-      setStale(result.stale || healthy === 0);
-      setSourceSummary(sourceHealth.length ? `${healthy}/${sourceHealth.length} sources responding` : "Source status unavailable");
+      setStale(result.stale || (sourceHealth.length > 0 && healthySourceCount(sourceHealth) === 0));
+      setSourceSummary(summarizeSources(sourceHealth));
       setError(null);
     } catch (e) {
       const cached = await getCachedIncidents().catch(() => null);
@@ -80,35 +80,29 @@ export default function AlertsScreen() {
           <Text style={styles.subtitle}>Public-source traffic and road incidents around Gauteng.</Text>
         </View>
 
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSources }} onPress={() => setShowSources((value) => !value)} style={styles.sourceToggleRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Public sources, ${sourceSummary}`} accessibilityState={{ expanded: showSources }} onPress={() => setShowSources((value) => !value)} style={styles.sourceToggleRow}>
         <View><Text style={styles.sourceToggleTitle}>PUBLIC SOURCES</Text><Text style={styles.sourceToggleSummary}>{sourceSummary}</Text></View>
         <Text style={styles.sourceToggleAction}>{showSources ? "Hide" : "Details"}</Text>
       </Pressable>
-      {showSources && <View style={styles.sourcesPanel}>
-        {sources.map((source) => <View key={source.id} style={styles.sourceRow}>
-          <View style={styles.sourceRowCopy}><Text style={styles.sourceName}>{source.label}</Text><Text style={styles.sourceMeta}>{source.lastSuccessAt ? "Last success " + new Date(source.lastSuccessAt).toLocaleTimeString() : "Waiting for first fetch"}</Text>{source.error ? <Text style={styles.sourceError}>{source.error}</Text> : null}</View>
-          <View style={styles.sourceStatus}><Text style={styles.sourceStatusText}>{source.status.toUpperCase()}</Text><Text style={styles.sourceCount}>{source.lastItemCount} items</Text></View>
-        </View>)}
-        {!sources.length && <Text style={styles.sourceMeta}>Source diagnostics are unavailable.</Text>}
-      </View>}
+      {showSources && <SourceStatusList sources={sources} />}
       <View style={styles.summary}>
           <View style={styles.summaryMain}>
             <Text style={styles.summaryLabel}>DETECTED INCIDENTS</Text>
             {loading ? <ActivityIndicator style={styles.summaryLoader} color={brand.navy} /> : <Text style={styles.summaryCount}>{incidents.length}</Text>}
-            <Text style={styles.summaryFoot}>Waze: {threshold}+ confirmations · public sources included</Text>
+            <Text style={styles.summaryFoot}>Public sources · Waze threshold {threshold}+</Text>
           </View>
           <View style={styles.summaryDivider} />
           <View style={styles.summarySide}>
-            <View style={styles.liveDot} />
+            <View style={[styles.liveDot, stale && styles.liveDotStale]} />
             <Text style={styles.summarySideTitle}>{stale ? "Delayed feed" : "Monitoring"}</Text>
             <Text style={styles.summarySideText}>{stale ? "Last saved snapshot" : sourceSummary}</Text>
           </View>
         </View>
 
         <View style={styles.navigation}>
-          <View style={styles.activeNavigation}><Text style={styles.activeNavigationText}>Alerts</Text></View>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/map")} style={styles.navigationItem}><Text style={styles.navigationText}>Map</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/jobs")} style={styles.navigationItem}><Text style={styles.navigationText}>Jobs</Text></Pressable>
+          <View accessibilityRole="tab" accessibilityState={{ selected: true }} style={styles.activeNavigation}><Text style={styles.activeNavigationText}>Alerts</Text></View>
+          <Pressable accessibilityRole="tab" accessibilityLabel="Map" onPress={() => router.push("/map")} style={styles.navigationItem}><Text style={styles.navigationText}>Map</Text></Pressable>
+          <Pressable accessibilityRole="tab" accessibilityLabel="Jobs" onPress={() => router.push("/jobs")} style={styles.navigationItem}><Text style={styles.navigationText}>Jobs</Text></Pressable>
         </View>
 
         {stale && <View accessibilityRole="alert" style={styles.notice}><Text style={styles.noticeText}>Showing the last successful feed. Updates may be delayed.</Text></View>}
@@ -118,7 +112,7 @@ export default function AlertsScreen() {
             <Text style={styles.sectionTitle}>Nearby activity</Text>
             <Text style={styles.sectionCaption}>MAJOR, MINOR and UNKNOWN reports</Text>
           </View>
-          <Pressable accessibilityRole="button" onPress={() => { setRefreshing(true); void load(); }}><Text style={styles.refreshText}>Refresh</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Refresh incidents" hitSlop={8} style={styles.refreshButton} onPress={() => { setRefreshing(true); void load(); }}><Text style={styles.refreshText}>Refresh</Text></Pressable>
         </View>
 
         {loading ? (
@@ -153,49 +147,42 @@ const styles = StyleSheet.create({
   content: { paddingTop: 58, paddingHorizontal: space.xl, paddingBottom: 36 },
   topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 34 },
   brandLockup: { flexDirection: "row", alignItems: "center", gap: 10 },
-  eyebrow: { color: brand.navy, fontSize: 11, fontWeight: "900", letterSpacing: 1.2 },
+  eyebrow: { color: brand.navy, fontSize: type.caption, fontWeight: "900", letterSpacing: 1.2 },
   topbarCaption: { color: color.textMuted, fontSize: type.caption, marginTop: 3 },
-  settingsButton: { width: 42, height: 42, borderRadius: radius.pill, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, alignItems: "center", justifyContent: "center" },
+  settingsButton: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, alignItems: "center", justifyContent: "center" },
   settingsGlyph: { color: brand.navy, fontWeight: "900", fontSize: 16, letterSpacing: 1 },
   headingBlock: { marginBottom: space.xl },
-  kicker: { color: color.textMuted, fontSize: 10, fontWeight: "800", letterSpacing: 1.5 },
+  kicker: { color: color.textMuted, fontSize: type.caption, fontWeight: "800", letterSpacing: 1.5 },
   title: { color: color.text, fontSize: type.display, lineHeight: 42, fontWeight: "800", letterSpacing: -1.2, marginTop: 9 },
   subtitle: { color: color.textSecondary, fontSize: type.body, lineHeight: 23, marginTop: 8, maxWidth: 310 },
-  sourceToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 12, paddingHorizontal: 14, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, marginBottom: 8 },
-  sourceToggleTitle: { color: color.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  sourceToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 52, paddingVertical: space.md, paddingHorizontal: space.md + 2, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, marginBottom: 8 },
+  sourceToggleTitle: { color: color.textMuted, fontSize: type.caption, fontWeight: "900", letterSpacing: 1 },
   sourceToggleSummary: { color: color.textSecondary, fontSize: type.caption, marginTop: 4 },
   sourceToggleAction: { color: brand.navy, fontSize: type.caption, fontWeight: "800" },
-  sourcesPanel: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, paddingHorizontal: 14, marginBottom: 14 },
-  sourceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.border },
-  sourceRowCopy: { flex: 1, paddingRight: 10 },
-  sourceName: { color: color.text, fontSize: type.caption, fontWeight: "800" },
-  sourceMeta: { color: color.textMuted, fontSize: 10, marginTop: 3 },
-  sourceError: { color: color.danger, fontSize: 10, marginTop: 3 },
-  sourceStatus: { alignItems: "flex-end" },
-  sourceStatusText: { color: color.textSecondary, fontSize: 8, fontWeight: "900", letterSpacing: 0.5 },
-  sourceCount: { color: color.textMuted, fontSize: 10, marginTop: 3 },
   summary: { flexDirection: "row", alignItems: "center", backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, padding: space.lg, marginBottom: 26 },
   summaryMain: { flex: 1 },
-  summaryLabel: { color: color.textMuted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
+  summaryLabel: { color: color.textMuted, fontSize: type.caption, fontWeight: "800", letterSpacing: 1.1 },
   summaryCount: { color: brand.navy, fontSize: 38, lineHeight: 46, fontWeight: "800", marginTop: 4 },
   summaryLoader: { alignSelf: "flex-start", marginTop: 13, marginBottom: 15 },
   summaryFoot: { color: color.textSecondary, fontSize: type.caption, marginTop: 1 },
   summaryDivider: { width: 1, height: 62, backgroundColor: color.border, marginHorizontal: space.lg },
   summarySide: { flex: 0.9 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#2F9B68", marginBottom: 9 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.success, marginBottom: 9 },
+  liveDotStale: { backgroundColor: color.warning },
   summarySideTitle: { color: color.text, fontWeight: "700", fontSize: type.subheadline },
-  summarySideText: { color: color.textMuted, fontSize: 11, lineHeight: 16, marginTop: 4 },
-  navigation: { flexDirection: "row", backgroundColor: "#F0F1F4", borderRadius: radius.md, padding: 4, marginBottom: 26 },
-  activeNavigation: { flex: 1, borderRadius: 9, backgroundColor: color.surface, paddingVertical: 10, alignItems: "center" },
+  summarySideText: { color: color.textMuted, fontSize: type.caption, lineHeight: 16, marginTop: 4 },
+  navigation: { flexDirection: "row", backgroundColor: color.accentSubtle, borderRadius: radius.md, padding: 4, marginBottom: 26 },
+  activeNavigation: { flex: 1, minHeight: 44, justifyContent: "center", borderRadius: radius.sm, backgroundColor: color.surface, alignItems: "center" },
   activeNavigationText: { color: color.text, fontSize: type.subheadline, fontWeight: "700" },
-  navigationItem: { flex: 1, paddingVertical: 10, alignItems: "center" },
+  navigationItem: { flex: 1, minHeight: 44, justifyContent: "center", alignItems: "center" },
   navigationText: { color: color.textSecondary, fontSize: type.subheadline, fontWeight: "600" },
   notice: { backgroundColor: color.warningSubtle, borderRadius: radius.md, padding: 12, marginBottom: 18 },
   noticeText: { color: color.warning, fontSize: type.footnote, lineHeight: 18 },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   sectionTitle: { color: color.text, fontSize: 19, fontWeight: "800", letterSpacing: -0.3 },
   sectionCaption: { color: color.textMuted, fontSize: type.caption, marginTop: 4 },
-  refreshText: { color: color.text, fontWeight: "700", fontSize: type.footnote, padding: 8 },
+  refreshButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: space.sm },
+  refreshText: { color: color.text, fontWeight: "700", fontSize: type.footnote },
   state: { minHeight: 150, justifyContent: "center", alignItems: "center", padding: space.xl, backgroundColor: color.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: color.border },
   stateTitle: { color: color.text, fontWeight: "800", fontSize: 17, textAlign: "center" },
   stateText: { color: color.textSecondary, fontSize: type.footnote, lineHeight: 19, textAlign: "center", marginTop: 7 },
@@ -205,6 +192,6 @@ const styles = StyleSheet.create({
   emptyMark: { width: 42, height: 42, borderRadius: 21, backgroundColor: color.successSubtle, alignItems: "center", justifyContent: "center", marginBottom: 13 },
   emptyMarkText: { color: color.success, fontSize: 20, fontWeight: "800" },
   footer: { borderTopWidth: 1, borderTopColor: color.border, marginTop: 24, paddingTop: 16, alignItems: "center" },
-  footerText: { color: color.textMuted, fontSize: 10, lineHeight: 16, textAlign: "center" },
+  footerText: { color: color.textMuted, fontSize: type.caption, lineHeight: 16, textAlign: "center" },
   footerLink: { color: color.text, fontSize: type.caption, fontWeight: "700", marginTop: 8 },
 });

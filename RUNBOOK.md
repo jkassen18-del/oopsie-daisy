@@ -64,10 +64,10 @@ The `wrangler.toml` contains local-development binding identifiers; replace them
 
 ## Public-source collection
 
-The Worker polls four public sources every minute by default:
+The Worker polls three active public sources every minute by default (LiveTrafficNPC is listed but disabled):
 
-- LiveTrafficNPC public live page — https://trafficlive.co.za/live/
-- Padvark Gauteng public traffic page — https://padvark.co.za/traffic/gauteng
+- LiveTrafficNPC public live page — https://trafficlive.co.za/live/ (disabled: bot-verification challenge; not bypassed)
+- Padvark Gauteng public traffic page — https://padvark.co.za/traffic/gauteng (structured incident groups from the page payload)
 - CityRadar verified road-hazards GeoJSON — https://pzdztwjcxortmzsvnoxu.supabase.co/functions/v1/public-road-hazards?verified=true (retain attribution)
 - SABC News RSS — https://www.sabcnews.com/sabcnews/feed/ (filtered for Gauteng incident terms)
 

@@ -25,7 +25,7 @@ export function IncidentCard({ incident, onPress }: { incident: Incident; onPres
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${severityLabel} ${typeLabel}, ${incident.roadName}, ${incident.sourceLabel ?? incident.source}`}
+      accessibilityLabel={`${severityLabel} ${typeLabel}, ${incident.roadName}, ${incident.sourceLabel ?? incident.source}, ${timeAgo(incident.reportedAt)}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
@@ -36,7 +36,8 @@ export function IncidentCard({ incident, onPress }: { incident: Incident; onPres
             <Text style={styles.eyebrow}>{severityLabel} · {typeLabel}</Text>
           </View>
           <Text style={styles.road}>{incident.roadName}</Text>
-          <Text style={styles.city}>{incident.city ?? "South Africa"} · {incident.sourceLabel ?? incident.source}</Text>
+          {incident.description && incident.description !== incident.roadName ? <Text style={styles.description} numberOfLines={2}>{incident.description}</Text> : null}
+          <Text style={styles.city}>{incident.city ?? "South Africa"} · {incident.sourceLabel ?? incident.source}{incident.lat === null ? " · no map pin" : ""}</Text>
         </View>
         <View style={styles.count}>
           <Text style={styles.countValue}>{incident.source === "waze_apify" ? incident.reportCount : sourceCount}</Text>
@@ -57,13 +58,14 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   copy: { flex: 1, paddingRight: 12 },
   locationLine: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 8 },
-  severityDot: { width: 7, height: 7, borderRadius: 4 },
-  eyebrow: { color: color.textMuted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
-  road: { fontSize: 16, lineHeight: 21, fontWeight: "700", color: brand.navy },
-  city: { marginTop: 4, fontSize: 13, color: color.textSecondary },
+  severityDot: { width: 8, height: 8, borderRadius: 4 },
+  eyebrow: { color: color.textSecondary, fontSize: type.caption, fontWeight: "800", letterSpacing: 1.1 },
+  road: { fontSize: type.body, lineHeight: 21, fontWeight: "700", color: brand.navy },
+  description: { marginTop: space.xs, fontSize: type.subheadline, lineHeight: 19, color: color.text },
+  city: { marginTop: space.xs, fontSize: type.footnote, color: color.textSecondary },
   count: { minWidth: 84, backgroundColor: color.surfaceSubtle, borderRadius: radius.md, paddingVertical: 9, paddingHorizontal: 10, alignItems: "center", borderWidth: 1, borderColor: color.border },
   countValue: { color: brand.navy, fontSize: 21, fontWeight: "800" },
-  countLabel: { color: color.textMuted, fontSize: 9, marginTop: 1 },
+  countLabel: { color: color.textMuted, fontSize: type.caption, marginTop: 1 },
   bottom: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, borderTopColor: color.border, marginTop: 15, paddingTop: 11 },
   time: { fontSize: type.caption, color: color.textMuted },
   openRow: { flexDirection: "row", alignItems: "center", gap: 5 },
