@@ -124,6 +124,9 @@ function isGauteng(text: string): boolean {
 function isIncidentText(text: string): boolean {
   return /crash|accident|collision|mva|motor vehicle accident|road closed|closure|lane(s)? closed|stationary vehicle|vehicle breakdown|breakdown|roadwork|road works|heavy traffic|slow traffic|pothole|sinkhole|road damage|traffic signal|congestion|standstill|queue|\bincident\b|\bclosed\b/i.test(text);
 }
+function hasRoadCode(text: string): boolean {
+  return /\b(?:N|R|M)\s?\d{1,3}[A-Z]?\b/i.test(text);
+}
 function roadFrom(text: string): string {
   const match = text.match(/\b(?:N|R|M)\s?\d{1,3}[A-Z]?\b/i);
   if (match) return match[0].replace(/\s+/g, "").toUpperCase();
@@ -181,7 +184,13 @@ function itemToIncident(source: SourceDefinition, item: RawItem, now: Date): Inc
 function parseHtml(source: SourceDefinition, html: string, now: Date): Incident[] {
   const visible = stripMarkup(html);
   const lines = visible.split(/[\r\n]+/).map((line) => line.trim()).filter((line) => line.length > 20);
-  const candidates = lines.filter((line) => isIncidentText(line) && (source.id === "trafficlive" || source.id === "padvark" || source.id === "liveroads_gauteng" || isGauteng(line)));
+  const candidates = lines.filter((line) => {
+    if (!isIncidentText(line)) return false;
+    if (source.id === "trafficlive") return true;
+    if (source.id === "liveroads_gauteng") return hasRoadCode(line) && /\b(since|until|updated)\b/i.test(line);
+    if (source.id === "padvark") return (isGauteng(line) || hasRoadCode(line)) && !/live speeds and incidents anywhere|search for a town|tap a road/i.test(line);
+    return isGauteng(line);
+  });
   const unique = [...new Set(candidates)].slice(0, 100);
   return unique.map((line) => {
     const classified = classify(line, line);
