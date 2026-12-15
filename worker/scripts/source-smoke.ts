@@ -50,6 +50,9 @@ async function main(): Promise<void> {
       const dataHints = source.id === "liveroads_gauteng" && incidents.length === 0
         ? [...text.matchAll(/.{0,60}(?:roadName|road_name|eventType|event_type|incidentId|incident_id|trafficEvent|traffic_event).{0,80}/gi)].slice(0, 6).map((match) => (match[0] ?? "").replace(/\s+/g, " ").trim()).join(" | ")
         : "";
+      const eventHints = source.id === "liveroads_gauteng" && incidents.length === 0
+        ? [...text.matchAll(/.{0,70}(?:accident on|breakdown on|heavy traffic on|road works on|N1|N3|M1|M2|R21).{0,100}/gi)].slice(0, 8).map((match) => (match[0] ?? "").replace(/\\s+/g, " ").trim()).join(" | ")
+        : "";
       const flightIndex = source.id === "liveroads_gauteng" && incidents.length === 0 ? text.indexOf("__next_f.push") : -1;
       const flightHint = flightIndex >= 0 ? text.slice(flightIndex, flightIndex + 900).replace(/\s+/g, " ") : "";
       let clientPaths = "";
@@ -65,7 +68,7 @@ async function main(): Promise<void> {
           }
         }
       }
-      const diagnostic = [rawMatches, scriptUrls ? "scripts: " + scriptUrls : "", dataHints ? "data: " + dataHints : "", flightHint ? "next: " + flightHint : "", clientPaths ? "client paths: " + clientPaths : ""].filter(Boolean).join(" · ");
+      const diagnostic = [rawMatches, scriptUrls ? "scripts: " + scriptUrls : "", dataHints ? "data: " + dataHints : "", eventHints ? "events: " + eventHints : "", flightHint ? "next: " + flightHint : "", clientPaths ? "client paths: " + clientPaths : ""].filter(Boolean).join(" · ");
       process.stdout.write(source.id + ": HTTP " + response.status + ", parsed " + incidents.length + " incident/hazard records" + (preview ? " · " + preview : diagnostic ? " · HTML matches: " + diagnostic : "") + "\n");
     } catch (error) {
       failures += 1;
