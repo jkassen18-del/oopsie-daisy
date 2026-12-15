@@ -55,6 +55,27 @@ async function main(): Promise<void> {
         : "";
       const flightIndex = source.id === "liveroads_gauteng" && incidents.length === 0 ? text.indexOf("__next_f.push") : -1;
       const flightHint = flightIndex >= 0 ? text.slice(flightIndex, flightIndex + 900).replace(/\s+/g, " ") : "";
+      let roadPageSummary = "";
+      if (source.id === "liveroads_gauteng" && incidents.length === 0) {
+        const roadSlugs = [...text.matchAll(/href=["']\/road\/([a-z0-9-]+)["']/gi)].slice(0, 5).map((match) => match[1]);
+        const roadResults = await Promise.all(roadSlugs.map(async (slug) => {
+          const roadController = new AbortController();
+          const roadTimeout = setTimeout(() => roadController.abort(), 6_000);
+          try {
+            const roadResponse = await fetch(new URL("/road/" + slug, finalUrl).toString(), { headers: { "user-agent": "OopsieDaisy-Prototype-SourceSmoke/1.0" }, signal: roadController.signal });
+            if (!roadResponse.ok) return slug + ": HTTP " + roadResponse.status;
+            const roadHtml = await roadResponse.text();
+            if (new TextEncoder().encode(roadHtml).byteLength > MAX_BYTES) return slug + ": response exceeds 1.5 MB";
+            const roadIncidents = parsePublicHtml("liveroads_gauteng", roadHtml, now);
+            return slug + ": " + roadIncidents.length + " " + roadIncidents.slice(0, 1).map((incident) => incident.description.slice(0, 100)).join("");
+          } catch (error) {
+            return slug + ": " + (error instanceof Error ? error.message : "fetch failed");
+          } finally {
+            clearTimeout(roadTimeout);
+          }
+        }));
+        roadPageSummary = roadResults.join(" | ");
+      }
       let clientPaths = "";
       if (source.id === "liveroads_gauteng" && incidents.length === 0) {
         const pageChunk = text.match(/static\/chunks\/app\/province\/[^"\s]+page-[^"\s]+\.js/)?.[0];
@@ -68,7 +89,7 @@ async function main(): Promise<void> {
           }
         }
       }
-      const diagnostic = [rawMatches, scriptUrls ? "scripts: " + scriptUrls : "", dataHints ? "data: " + dataHints : "", eventHints ? "events: " + eventHints : "", flightHint ? "next: " + flightHint : "", clientPaths ? "client paths: " + clientPaths : ""].filter(Boolean).join(" · ");
+      const diagnostic = [rawMatches, scriptUrls ? "scripts: " + scriptUrls : "", dataHints ? "data: " + dataHints : "", eventHints ? "events: " + eventHints : "", flightHint ? "next: " + flightHint : "", clientPaths ? "client paths: " + clientPaths : "", roadPageSummary ? "road pages: " + roadPageSummary : ""].filter(Boolean).join(" · ");
       process.stdout.write(source.id + ": HTTP " + response.status + ", parsed " + incidents.length + " incident/hazard records" + (preview ? " · " + preview : diagnostic ? " · HTML matches: " + diagnostic : "") + "\n");
     } catch (error) {
       failures += 1;
