@@ -122,7 +122,7 @@ function isGauteng(text: string): boolean {
   return /gauteng|johannesburg|joburg|sandton|midrand|centurion|pretoria|tshwane|kempton park|germiston|roodepoort|randburg|bedfordview|edenvale|boksburg|benoni|alberton|soweto|fourways|rosebank|rivonia|lynnwood|hatfield|menlyn|mamelodi|waterkloof|brooklyn|brakpan|springs|krugersdorp|randfontein|vereeniging|east rand|west rand/i.test(text);
 }
 function isIncidentText(text: string): boolean {
-  return /crash|accident|collision|mva|motor vehicle accident|road closed|closure|lane(s)? closed|stationary vehicle|vehicle breakdown|breakdown|roadwork|road works|heavy traffic|slow traffic|pothole|sinkhole|road damage|traffic signal|congestion|standstill|queue|\\bincident\\b|\\bclosed\\b/i.test(text);
+  return /crash|accident|collision|mva|motor vehicle accident|road closed|closure|lane(s)? closed|stationary vehicle|vehicle breakdown|breakdown|roadwork|road works|heavy traffic|slow traffic|pothole|sinkhole|road damage|traffic signal|congestion|standstill|queue|\bincident\b|\bclosed\b/i.test(text);
 }
 function roadFrom(text: string): string {
   const match = text.match(/\b(?:N|R|M)\s?\d{1,3}[A-Z]?\b/i);
@@ -130,6 +130,29 @@ function roadFrom(text: string): string {
   const named = text.match(/\b(?:William Nicol|Jan Smuts|Louis Botha|Malibongwe|Grayston|Rivonia|Allandale|Ben Schoeman|Nellmapius|Moloto|Old Pretoria|Pretoria Road|Main Reef)\b/i);
   return named?.[0] ?? "Road location not specified";
 }
+function classify(title: string, description: string): Pick<RawItem, "kind" | "severity" | "severityReason"> {
+  const text = (title + " " + description).toLowerCase();
+  let kind: Incident["type"] = "accident";
+  if (/pothole|sinkhole|road damage|damaged signage|broken streetlight|traffic signal|road hazard/.test(text)) kind = "road_hazard";
+  else if (/road ?works|roadwork|construction|maintenance/.test(text)) kind = "roadwork";
+  else if (/road closed|fully closed|all lanes closed|closure|lane(s)? closed|blocked|\bclosed\b/.test(text)) kind = "closure";
+  else if (/stationary vehicle|breakdown|stalled vehicle/.test(text)) kind = "stationary_vehicle";
+  else if (/heavy traffic|slow traffic|congestion|standstill|queue/.test(text)) kind = "congestion";
+
+  const high = /fatal|fatality|death|multi[- ]vehicle|multiple vehicles|rollover|overturned|all lanes (?:are )?closed|fully closed|road closed|road completely closed|major crash|serious crash|severe crash/.test(text);
+  const medium = /two lanes closed|multiple lanes closed|\b[2-9] lanes?\b|moderate impact|significant delays|emergency services responding/.test(text);
+  const low = /minor|single vehicle|one vehicle|shoulder|left lane|right lane|one lane|single lane|\b1 lane(?:\(s\))?\b|no injuries reported/.test(text);
+  const severity: Severity = high ? "high" : medium ? "medium" : low ? "low" : "unknown";
+  const severityReason = high
+    ? "Explicit fatality, multi-vehicle, rollover or full-closure wording in the source."
+    : medium
+      ? "The source describes a moderate impact or multiple-lane disruption."
+      : low
+        ? "The source describes a minor, single-vehicle, shoulder or single-lane event."
+        : "The source does not provide enough detail to assign a severity.";
+  return { kind, severity, severityReason };
+}
+
 function itemToIncident(source: SourceDefinition, item: RawItem, now: Date): Incident {
   const normalized = (source.id + "|" + item.title + "|" + (item.url ?? "")).toLowerCase().replace(/[^a-z0-9|]+/g, " ").trim();
   return {
