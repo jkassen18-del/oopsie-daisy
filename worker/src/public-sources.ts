@@ -127,6 +127,9 @@ function isIncidentText(text: string): boolean {
 function hasRoadCode(text: string): boolean {
   return /\b(?:N|R|M)\s?\d{1,3}[A-Z]?\b/i.test(text);
 }
+function hasEventTimestamp(text: string): boolean {
+  return /\b(?:since|until)\b.*\bSAST\b/i.test(text) || /\bupdated\s+\d+\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours)\s+ago\b/i.test(text);
+}
 function roadFrom(text: string): string {
   const match = text.match(/\b(?:N|R|M)\s?\d{1,3}[A-Z]?\b/i);
   if (match) return match[0].replace(/\s+/g, "").toUpperCase();
@@ -187,7 +190,7 @@ function parseHtml(source: SourceDefinition, html: string, now: Date, pageUrl = 
   const candidates = lines.filter((line) => {
     if (!isIncidentText(line)) return false;
     if (source.id === "trafficlive") return true;
-    if (source.id === "liveroads_gauteng") return hasRoadCode(line) && isGauteng(line) && /\b(since|until|updated)\b/i.test(line);
+    if (source.id === "liveroads_gauteng") return hasRoadCode(line) && isGauteng(line) && hasEventTimestamp(line);
     if (source.id === "padvark") return (isGauteng(line) || hasRoadCode(line)) && !/live speeds and incidents anywhere|search for a town|tap a road/i.test(line);
     return isGauteng(line);
   });

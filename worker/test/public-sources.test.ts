@@ -50,6 +50,11 @@ describe("public traffic source adapters", () => {
     expect(Date.parse(incidents[0]!.reportedAt)).toBe(Date.parse("2026-12-15T11:50:00.000Z"));
   });
 
+  it("does not treat a Live Roads route overview as an incident", () => {
+    const html = "<p>The N3 runs from Johannesburg over Van Reenen's Pass to Harrismith, Pietermaritzburg and Durban. Accidents, breakdowns, road works and closures on the N3 where SANRAL's traffic centres watch it, updated 1.</p>";
+    expect(parsePublicHtml("liveroads_gauteng", html, now)).toHaveLength(0);
+  });
+
   it("supports Arrive Alive road-safety RSS and keeps Gauteng-only articles", () => {
     const rss = "<rss><channel><item><title>Motorbike accident in Lynnwood</title><description>Motorbike accident on a Pretoria road in Lynnwood, Gauteng.</description><link>https://www.arrivealive.co.za/article</link><pubDate>Tue, 15 Dec 2026 11:45:00 GMT</pubDate></item><item><title>Crash in Durban</title><description>KwaZulu-Natal crash report.</description><link>https://www.arrivealive.co.za/durban</link></item></channel></rss>";
     const incidents = parsePublicRss(rss, now, "arrive_alive_rss");
