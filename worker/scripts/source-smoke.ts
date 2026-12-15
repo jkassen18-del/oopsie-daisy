@@ -50,7 +50,9 @@ async function main(): Promise<void> {
       const dataHints = source.id === "liveroads_gauteng" && incidents.length === 0
         ? [...text.matchAll(/.{0,60}(?:roadName|road_name|eventType|event_type|incidentId|incident_id|trafficEvent|traffic_event).{0,80}/gi)].slice(0, 6).map((match) => (match[0] ?? "").replace(/\s+/g, " ").trim()).join(" | ")
         : "";
-      const diagnostic = [rawMatches, scriptUrls ? "scripts: " + scriptUrls : "", dataHints ? "data: " + dataHints : ""].filter(Boolean).join(" · ");
+      const flightIndex = source.id === "liveroads_gauteng" && incidents.length === 0 ? text.indexOf("__next_f.push") : -1;
+      const flightHint = flightIndex >= 0 ? text.slice(flightIndex, flightIndex + 900).replace(/\s+/g, " ") : "";
+      const diagnostic = [rawMatches, scriptUrls ? "scripts: " + scriptUrls : "", dataHints ? "data: " + dataHints : "", flightHint ? "next: " + flightHint : ""].filter(Boolean).join(" · ");
       process.stdout.write(source.id + ": HTTP " + response.status + ", parsed " + incidents.length + " incident/hazard records" + (preview ? " · " + preview : diagnostic ? " · HTML matches: " + diagnostic : "") + "\n");
     } catch (error) {
       failures += 1;
