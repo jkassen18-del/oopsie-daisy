@@ -10,7 +10,8 @@
       "WebWorker"
     ],
     "types": [
-      "vitest/globals"
+      "vitest/globals",
+      "node"
     ],
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
@@ -19,6 +20,7 @@
     "src/**/*.ts",
     "test/**/*.ts",
     "vitest.config.ts",
-    "worker-configuration.d.ts"
+    "worker-configuration.d.ts",
+    "scripts/**/*.ts"
   ]
 }

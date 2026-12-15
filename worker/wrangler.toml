@@ -5,7 +5,7 @@ workers_dev = true
 
 [vars]
 DEFAULT_REPORT_THRESHOLD = "5"
-MOCK_MODE = "true"
+MOCK_MODE = "false"
 APIFY_ACTOR_ID = ""
 ENVIRONMENT = "development"
 PUBLIC_SOURCES_ENABLED = "true"

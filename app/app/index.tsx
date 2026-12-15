@@ -5,6 +5,7 @@ import { IncidentCard } from "../src/components/IncidentCard";
 import { BrandLogo } from "../src/components/BrandLogo";
 import { getHealth, getIncidents, getSources } from "../src/lib/api";
 import { getCachedIncidents, getThresholdOverride, setCachedIncidents } from "../src/lib/storage";
+import type { SourceHealth } from "../src/types";
 import { brand, color, radius, space, type } from "../src/theme";
 import type { Incident } from "../src/types";
 
@@ -17,6 +18,8 @@ export default function AlertsScreen() {
   const [threshold, setThreshold] = useState(5);
   const [error, setError] = useState<string | null>(null);
   const [sourceSummary, setSourceSummary] = useState("Checking public sources…");
+  const [sources, setSources] = useState<SourceHealth[]>([]);
+  const [showSources, setShowSources] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -26,10 +29,11 @@ export default function AlertsScreen() {
       const result = await getIncidents(resolved);
       setIncidents(result.incidents);
       await setCachedIncidents(result.incidents, result.fetchedAt);
-      const sources = await getSources().catch(() => []);
-      const healthy = sources.filter((source) => source.status === "ok").length;
+      const sourceHealth = await getSources().catch(() => []);
+      setSources(sourceHealth);
+      const healthy = sourceHealth.filter((source) => source.status === "ok").length;
       setStale(result.stale || healthy === 0);
-      setSourceSummary(sources.length ? `${healthy}/${sources.length} sources responding` : "Source status unavailable");
+      setSourceSummary(sourceHealth.length ? `${healthy}/${sourceHealth.length} sources responding` : "Source status unavailable");
       setError(null);
     } catch (e) {
       const cached = await getCachedIncidents().catch(() => null);
@@ -76,7 +80,18 @@ export default function AlertsScreen() {
           <Text style={styles.subtitle}>Public-source traffic and road incidents around Gauteng.</Text>
         </View>
 
-        <View style={styles.summary}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSources }} onPress={() => setShowSources((value) => !value)} style={styles.sourceToggleRow}>
+        <View><Text style={styles.sourceToggleTitle}>PUBLIC SOURCES</Text><Text style={styles.sourceToggleSummary}>{sourceSummary}</Text></View>
+        <Text style={styles.sourceToggleAction}>{showSources ? "Hide" : "Details"}</Text>
+      </Pressable>
+      {showSources && <View style={styles.sourcesPanel}>
+        {sources.map((source) => <View key={source.id} style={styles.sourceRow}>
+          <View style={styles.sourceRowCopy}><Text style={styles.sourceName}>{source.label}</Text><Text style={styles.sourceMeta}>{source.lastSuccessAt ? "Last success " + new Date(source.lastSuccessAt).toLocaleTimeString() : "Waiting for first fetch"}</Text>{source.error ? <Text style={styles.sourceError}>{source.error}</Text> : null}</View>
+          <View style={styles.sourceStatus}><Text style={styles.sourceStatusText}>{source.status.toUpperCase()}</Text><Text style={styles.sourceCount}>{source.lastItemCount} items</Text></View>
+        </View>)}
+        {!sources.length && <Text style={styles.sourceMeta}>Source diagnostics are unavailable.</Text>}
+      </View>}
+      <View style={styles.summary}>
           <View style={styles.summaryMain}>
             <Text style={styles.summaryLabel}>DETECTED INCIDENTS</Text>
             {loading ? <ActivityIndicator style={styles.summaryLoader} color={brand.navy} /> : <Text style={styles.summaryCount}>{incidents.length}</Text>}
@@ -146,6 +161,19 @@ const styles = StyleSheet.create({
   kicker: { color: color.textMuted, fontSize: 10, fontWeight: "800", letterSpacing: 1.5 },
   title: { color: color.text, fontSize: type.display, lineHeight: 42, fontWeight: "800", letterSpacing: -1.2, marginTop: 9 },
   subtitle: { color: color.textSecondary, fontSize: type.body, lineHeight: 23, marginTop: 8, maxWidth: 310 },
+  sourceToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 12, paddingHorizontal: 14, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, marginBottom: 8 },
+  sourceToggleTitle: { color: color.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  sourceToggleSummary: { color: color.textSecondary, fontSize: type.caption, marginTop: 4 },
+  sourceToggleAction: { color: brand.navy, fontSize: type.caption, fontWeight: "800" },
+  sourcesPanel: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, paddingHorizontal: 14, marginBottom: 14 },
+  sourceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.border },
+  sourceRowCopy: { flex: 1, paddingRight: 10 },
+  sourceName: { color: color.text, fontSize: type.caption, fontWeight: "800" },
+  sourceMeta: { color: color.textMuted, fontSize: 10, marginTop: 3 },
+  sourceError: { color: color.danger, fontSize: 10, marginTop: 3 },
+  sourceStatus: { alignItems: "flex-end" },
+  sourceStatusText: { color: color.textSecondary, fontSize: 8, fontWeight: "900", letterSpacing: 0.5 },
+  sourceCount: { color: color.textMuted, fontSize: 10, marginTop: 3 },
   summary: { flexDirection: "row", alignItems: "center", backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, padding: space.lg, marginBottom: 26 },
   summaryMain: { flex: 1 },
   summaryLabel: { color: color.textMuted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },

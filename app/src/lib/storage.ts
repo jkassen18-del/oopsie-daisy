@@ -120,7 +120,7 @@ export async function getAttendanceRecord(incidentId: string): Promise<Attendanc
 export async function markIncidentEnRoute(incident: Incident): Promise<AttendanceRecord> {
   const records = await readAttendance();
   const existing = records.find((record) => record.incidentId === incident.id);
-  if (existing?.status === "completed") throw new Error("This job is already completed.");
+  if (existing && existing.status !== "not_attended") return existing;
   const updated: AttendanceRecord = {
     incidentId: incident.id,
     incident,
@@ -137,6 +137,7 @@ export async function markIncidentEnRoute(incident: Incident): Promise<Attendanc
 export async function markIncidentArrived(incidentId: string): Promise<AttendanceRecord> {
   const records = await readAttendance();
   const existing = records.find((record) => record.incidentId === incidentId);
+  if (existing?.status === "arrived" || existing?.status === "completed") return existing;
   if (!existing || existing.status !== "en_route") throw new Error("Mark the job as en route before marking arrival.");
   const updated = { ...existing, status: "arrived" as const, arrivedAt: new Date().toISOString() };
   await writeAttendance(records.map((record) => record.incidentId === incidentId ? updated : record));
@@ -145,6 +146,7 @@ export async function markIncidentArrived(incidentId: string): Promise<Attendanc
 export async function markIncidentCompleted(incidentId: string): Promise<AttendanceRecord> {
   const records = await readAttendance();
   const existing = records.find((record) => record.incidentId === incidentId);
+  if (existing?.status === "completed") return existing;
   if (!existing || existing.status !== "arrived") throw new Error("Mark the job as arrived before completing it.");
   const updated = { ...existing, status: "completed" as const, completedAt: new Date().toISOString() };
   await writeAttendance(records.map((record) => record.incidentId === incidentId ? updated : record));
@@ -153,6 +155,7 @@ export async function markIncidentCompleted(incidentId: string): Promise<Attenda
 export async function markIncidentNotAttended(incident: Incident): Promise<AttendanceRecord> {
   const records = await readAttendance();
   const existing = records.find((record) => record.incidentId === incident.id);
+  if (existing?.status === "not_attended") return existing;
   if (existing?.status === "completed") throw new Error("A completed job cannot be marked as not attended.");
   const updated: AttendanceRecord = {
     incidentId: incident.id, incident, status: "not_attended",
