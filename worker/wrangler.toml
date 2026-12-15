@@ -18,13 +18,12 @@ PUBLIC_SOURCES_ENABLED = "true"
 
 [[kv_namespaces]]
 binding = "INCIDENTS"
-id = "00000000000000000000000000000000"
-preview_id = "00000000000000000000000000000001"
+id = "66682cba4a964173b7b6fba3dd8df6bf"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "oopsie-daisy-alerts"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "fa1fd372-3b22-4704-8649-84632ae87ff1"
 migrations_dir = "migrations"
 
 [triggers]
