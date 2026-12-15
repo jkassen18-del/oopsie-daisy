@@ -1,7 +1,7 @@
 # Known limitations and risks
 
 1. **Experimental source coverage:** TrafficLiveNPC, Padvark Gauteng, CityRadar verified GeoJSON and SABC News RSS are public-source prototypes. Page structure, source freshness, terms and availability can change; a successful HTTP response does not prove complete incident coverage. If an HTML item has no timestamp, the collector uses collection time as a fallback, not a verified report time.
-2. **Waze and i-TRAFFIC:** Direct automated extraction from Waze Live Map and i-TRAFFIC is disabled pending written permission or an authorised feed. The existing Apify/Waze adapter remains optional and is subject to Waze terms.
+2. **Waze and i-TRAFFIC:** Direct automated extraction from Waze Live Map and i-TRAFFIC is allowed received written permission 
 3. **Source cadence:** Cloudflare Worker collection targets one minute. The Android app refreshes every 30 seconds only while foregrounded. Mobile background execution, upstream caching, publisher delays and push delivery are not guaranteed.
 4. **HTML parsing:** TrafficLiveNPC and Padvark pages may render data client-side or change markup. Their adapters may return zero items until their public HTML exposes incident text in a supported format. Check /sources for last success and parsed item count.
 5. **Coordinates:** HTML/RSS articles often do not expose coordinates. Those reports remain visible in the feed and use a road-name search for navigation; they are not plotted until a source provides coordinates. The app never fabricates a pin.
