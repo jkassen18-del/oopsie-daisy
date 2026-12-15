@@ -35,7 +35,7 @@ The Apify MCP wrapper is development-time only and must not be included in app o
 - Qualifying incident list, map and incident detail.
 - Google Maps navigation and direct Call 112 action.
 - Per-device confirmation threshold (1–20), push on/off, last successful fetch and local test notification.
-- Public HTML/RSS/GeoJSON collectors, per-source health/backoff, stale snapshot fallback, cross-source deduplication and one-minute scheduled collection.
+- Public HTML/RSS/GeoJSON collectors, per-source health/backoff, ETag/Last-Modified conditional requests, first/last-seen timestamps, stale snapshot fallback, cross-source deduplication and one-minute scheduled collection.
 - Optional Apify webhook, mock feed and 15-minute recovery poll.
 
 ## Non-goals

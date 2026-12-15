@@ -57,7 +57,7 @@ Android app
 | T9 | Incorrect Waze-derived information leads to unsafe decisions | High | Disclaimer, Call 112 action, source ID, stale marker | Not verified emergency data; Waze terms and source reliability require review. |
 | T10 | Push receipt is not checked and invalid tokens continue receiving attempts | Medium | D1 receipt table and 15-minute receipt polling; delete `DeviceNotRegistered` tokens | Expo receipts can take time; Expo/FCM/APNs have no delivery SLA. |
 
-| T11 | Public source changes markup, serves oversized content or times out | Medium | HTTPS-only requests, 8-second timeout, 1.5 MB body limit, per-source backoff and health status | Parser fixtures cannot guarantee future publisher markup; review source terms and monitor zero-item responses. |
+| T11 | Public source changes markup, serves oversized content or times out | Medium | HTTPS-only requests, 8-second timeout, 1.5 MB body limit, ETag/Last-Modified conditional requests, per-source backoff and health status | Parser fixtures cannot guarantee future publisher markup; review source terms and monitor zero-item responses. |
 | T12 | Incorrect heuristic labels a minor incident as MAJOR or a hazard as an accident | High | Conservative keyword classifier, separate event types, UNKNOWN fallback and visible source reason | Compare against labelled real-world samples before production; never infer casualties. |
 
 ## Required follow-up before public distribution

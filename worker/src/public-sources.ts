@@ -12,6 +12,8 @@ export interface SourceHealth {
   consecutiveFailures: number;
   nextAttemptAt: string | null;
   error: string | null;
+  etag: string | null;
+  lastModified: string | null;
 }
 interface SourceDefinition {
   id: PublicSourceId;
@@ -66,6 +68,35 @@ function stripMarkup(value: string): string {
 function parseDate(value: string, fallback: Date): string {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? fallback.toISOString() : parsed.toISOString();
+}
+function parseDateFromText(value: string, now: Date): string {
+  const iso = value.match(/\b20\d{2}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?\b/);
+  if (iso) return parseDate(iso[0], now);
+  const numeric = value.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\s+(\d{1,2}):(\d{2})\b/);
+  if (numeric) {
+    const [, day, month, year, hour, minute] = numeric;
+    return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour) - 2, Number(minute))).toISOString();
+  }
+  const relative = value.match(/\b(\d{1,3})\s*(min|mins|minute|minutes|m|hr|hrs|hour|hours|h)\s*ago\b/i);
+  if (relative) {
+    const amount = Number(relative[1]);
+    const unit = relative[2].toLowerCase();
+    const delta = /^(?:h|hr|hrs|hour|hours)$/.test(unit) ? amount * 60 * 60_000 : amount * 60_000;
+    return new Date(now.getTime() - delta).toISOString();
+  }
+  const yesterday = value.match(/\byesterday\b[^\d]*(\d{1,2}):(\d{2})/i);
+  if (yesterday) {
+    const date = new Date(now);
+    date.setUTCDate(date.getUTCDate() - 1);
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), Number(yesterday[1]) - 2, Number(yesterday[2]))).toISOString();
+  }
+  const clock = value.match(/\b(\d{1,2}):(\d{2})\b/);
+  if (clock) {
+    const result = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), Number(clock[1]) - 2, Number(clock[2])));
+    if (result.getTime() > now.getTime() + 5 * 60_000) result.setUTCDate(result.getUTCDate() - 1);
+    return result.toISOString();
+  }
+  return now.toISOString();
 }
 function classify(title: string, description: string): Pick<RawItem, "kind" | "severity" | "severityReason"> {
   const text = (title + " " + description).toLowerCase();
@@ -126,7 +157,9 @@ function itemToIncident(source: SourceDefinition, item: RawItem, now: Date): Inc
     sourceUrl: item.url ?? source.url,
     sourceLabel: source.label,
     sourceConfidence: source.confidence,
-    sourceRefs: [{ source: source.id, label: source.label, url: item.url ?? source.url }]
+    sourceRefs: [{ source: source.id, label: source.label, url: item.url ?? source.url }],
+    firstSeenAt: now.toISOString(),
+    lastSeenAt: now.toISOString()
   };
 }
 function parseHtml(source: SourceDefinition, html: string, now: Date): Incident[] {
@@ -138,7 +171,7 @@ function parseHtml(source: SourceDefinition, html: string, now: Date): Incident[
     const classified = classify(line, line);
     return itemToIncident(source, {
       title: line.slice(0, 180), description: line.slice(0, 500), url: source.url,
-      reportedAt: now.toISOString(), lat: null, lng: null, ...classified
+      reportedAt: parseDateFromText(line, now), lat: null, lng: null, ...classified
     }, now);
   });
 }
@@ -195,19 +228,20 @@ function parseGeoJson(source: SourceDefinition, payload: unknown, now: Date): In
   }
   return incidents;
 }
-async function boundedFetch(url: string, accept: string): Promise<{ text: string; contentType: string }> {
+async function boundedFetch(url: string, accept: string, etag?: string | null, lastModified?: string | null): Promise<{ text: string; contentType: string; notModified: boolean; etag: string | null; lastModified: string | null }> {
   const parsed = new URL(url);
   if (parsed.protocol !== "https:") throw new Error("Only HTTPS source URLs are allowed");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(url, {
-      headers: { accept, "user-agent": "OopsieDaisy-Prototype/1.0 (+https://github.com/jkassen18-del/oopsie-daisy)" },
+      headers: { accept, "user-agent": "OopsieDaisy-Prototype/1.0 (+https://github.com/jkassen18-del/oopsie-daisy)", ...(etag ? { "if-none-match": etag } : {}), ...(lastModified ? { "if-modified-since": lastModified } : {}) },
       signal: controller.signal,
       redirect: "follow"
     });
+    if (new URL(response.url || url).protocol !== "https:" || new URL(response.url || url).hostname !== parsed.hostname) throw new Error("Unexpected or insecure redirect");
+    if (response.status === 304) return { text: "", contentType: response.headers.get("content-type") ?? "", notModified: true, etag: response.headers.get("etag") ?? etag ?? null, lastModified: response.headers.get("last-modified") ?? lastModified ?? null };
     if (!response.ok) throw new Error("Upstream returned HTTP " + response.status);
-    if (new URL(response.url || url).hostname !== parsed.hostname) throw new Error("Unexpected cross-host redirect");
     const length = Number(response.headers.get("content-length") ?? 0);
     if (length > MAX_BYTES) throw new Error("Upstream response exceeds size limit");
     if (!response.body) throw new Error("Upstream response had no body");
@@ -227,7 +261,7 @@ async function boundedFetch(url: string, accept: string): Promise<{ text: string
     const merged = new Uint8Array(total);
     let offset = 0;
     for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
-    return { text: new TextDecoder().decode(merged), contentType: response.headers.get("content-type") ?? "" };
+    return { text: new TextDecoder().decode(merged), contentType: response.headers.get("content-type") ?? "", notModified: false, etag: response.headers.get("etag"), lastModified: response.headers.get("last-modified") };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") throw new Error("Upstream request timed out");
     throw error instanceof Error ? error : new Error("Upstream request failed");
@@ -248,7 +282,7 @@ export async function collectPublicSources(env: RuntimeEnv, now = new Date()): P
   if (env.PUBLIC_SOURCES_ENABLED?.toLowerCase() === "false") {
     return { incidents: [], sources: SOURCES.map((source) => ({
       id: source.id, label: source.label, enabled: false, status: "disabled", lastAttemptAt: null,
-      lastSuccessAt: null, lastItemCount: 0, consecutiveFailures: 0, nextAttemptAt: null, error: null
+      lastSuccessAt: null, lastItemCount: 0, consecutiveFailures: 0, nextAttemptAt: null, error: null, etag: null, lastModified: null
     })) };
   }
   const results = await Promise.all(SOURCES.map(async (source) => {
@@ -262,14 +296,22 @@ export async function collectPublicSources(env: RuntimeEnv, now = new Date()): P
     const attemptedAt = now.toISOString();
     try {
       const accept = source.format === "geojson" ? "application/geo+json, application/json" : source.format === "rss" ? "application/rss+xml, application/atom+xml, application/xml, text/xml" : "text/html";
-      const response = await boundedFetch(source.url, accept);
+      const response = await boundedFetch(source.url, accept, previous?.etag, previous?.lastModified);
       let incidents: Incident[];
+      if (response.notModified) {
+        const snapshot = await env.INCIDENTS.get<{ incidents: Incident[] }>("incidents:latest", "json");
+        incidents = (snapshot?.incidents ?? []).filter((incident) => incident.source === source.id).map((incident) => ({ ...incident, fetchedAt: attemptedAt, lastSeenAt: attemptedAt }));
+        const health: SourceHealth = { id: source.id, label: source.label, enabled: true, status: "ok", lastAttemptAt: attemptedAt, lastSuccessAt: attemptedAt, lastItemCount: incidents.length, consecutiveFailures: 0, nextAttemptAt: null, error: null, etag: response.etag, lastModified: response.lastModified };
+        await writeHealth(env, health);
+        return { incidents, health };
+      }
       if (source.format === "geojson") incidents = parseGeoJson(source, JSON.parse(response.text) as unknown, now);
       else if (source.format === "rss") incidents = parseRss(source, response.text, now);
       else incidents = parseHtml(source, response.text, now);
       const health: SourceHealth = {
         id: source.id, label: source.label, enabled: true, status: "ok", lastAttemptAt: attemptedAt,
-        lastSuccessAt: attemptedAt, lastItemCount: incidents.length, consecutiveFailures: 0, nextAttemptAt: null, error: null
+        lastSuccessAt: attemptedAt, lastItemCount: incidents.length, consecutiveFailures: 0, nextAttemptAt: null, error: null,
+        etag: response.etag, lastModified: response.lastModified
       };
       await writeHealth(env, health);
       return { incidents, health };
@@ -280,7 +322,8 @@ export async function collectPublicSources(env: RuntimeEnv, now = new Date()): P
         id: source.id, label: source.label, enabled: true, status: "degraded", lastAttemptAt: attemptedAt,
         lastSuccessAt: previous?.lastSuccessAt ?? null, lastItemCount: previous?.lastItemCount ?? 0,
         consecutiveFailures: failures, nextAttemptAt: retryAt,
-        error: error instanceof Error ? error.message.slice(0, 180) : "Source request failed"
+        error: error instanceof Error ? error.message.slice(0, 180) : "Source request failed",
+        etag: previous?.etag ?? null, lastModified: previous?.lastModified ?? null
       };
       await writeHealth(env, health);
       return { incidents: [] as Incident[], health };
@@ -288,21 +331,40 @@ export async function collectPublicSources(env: RuntimeEnv, now = new Date()): P
   }));
   return { incidents: dedupeCrossSource(results.flatMap((result) => result.incidents)), sources: results.map((result) => result.health) };
 }
+function normalizeIncidentText(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function distanceMeters(a: Incident, b: Incident): number | null {
+  if (a.lat === null || a.lng === null || b.lat === null || b.lng === null) return null;
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const dLat = radians(b.lat - a.lat);
+  const dLng = radians(b.lng - a.lng);
+  const lat1 = radians(a.lat);
+  const lat2 = radians(b.lat);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
 function dedupeCrossSource(incidents: Incident[]): Incident[] {
   const sorted = [...incidents].sort((a, b) => b.reportedAt.localeCompare(a.reportedAt));
   const output: Incident[] = [];
   for (const incident of sorted) {
-    const road = incident.roadName.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const description = normalizeIncidentText(incident.description);
     const match = output.find((candidate) => {
       if (candidate.source === incident.source || candidate.type !== incident.type) return false;
-      const candidateRoad = candidate.roadName.toLowerCase().replace(/[^a-z0-9]/g, "");
       const timeDelta = Math.abs(Date.parse(candidate.reportedAt) - Date.parse(incident.reportedAt));
-      return road.length > 1 && road !== "roadlocationnotspecified" && road === candidateRoad && timeDelta <= 15 * 60_000;
+      if (timeDelta > 15 * 60_000) return false;
+      const distance = distanceMeters(candidate, incident);
+      if (distance !== null) return distance <= 1_500;
+      const candidateDescription = normalizeIncidentText(candidate.description);
+      return description.length > 12 && description === candidateDescription;
     });
     if (!match) { output.push(incident); continue; }
-    match.reportCount = Math.max(match.reportCount, incident.reportCount);
-    match.sourceRefs = [...(match.sourceRefs ?? []), ...(incident.sourceRefs ?? [])]
-      .filter((ref, index, refs) => refs.findIndex((other) => other.source === ref.source && other.url === ref.url) === index);
+    const refs = [...(match.sourceRefs ?? []), ...(incident.sourceRefs ?? [])]
+      .filter((ref, index, all) => all.findIndex((other) => other.source === ref.source && other.url === ref.url) === index);
+    match.sourceRefs = refs;
+    match.reportCount = Math.max(match.reportCount, incident.reportCount, refs.length);
+    match.firstSeenAt = [match.firstSeenAt, incident.firstSeenAt].filter((value): value is string => Boolean(value)).sort()[0] ?? match.firstSeenAt;
+    match.lastSeenAt = [match.lastSeenAt, incident.lastSeenAt].filter((value): value is string => Boolean(value)).sort().at(-1) ?? match.lastSeenAt;
     if (match.severity !== "high" && incident.severity === "high") {
       match.severity = "high";
       match.severityReason = incident.severityReason;
@@ -333,7 +395,7 @@ export function dedupePublicIncidents(incidents: Incident[]): Incident[] {
 export async function getSourceHealth(env: RuntimeEnv): Promise<SourceHealth[]> {
   if (env.PUBLIC_SOURCES_ENABLED?.toLowerCase() === "false") return SOURCES.map((source) => ({
     id: source.id, label: source.label, enabled: false, status: "disabled", lastAttemptAt: null,
-    lastSuccessAt: null, lastItemCount: 0, consecutiveFailures: 0, nextAttemptAt: null, error: null
+    lastSuccessAt: null, lastItemCount: 0, consecutiveFailures: 0, nextAttemptAt: null, error: null, etag: null, lastModified: null
   }));
   const stored = await env.INCIDENTS.list({ prefix: HEALTH_PREFIX });
   const byId = new Map<string, SourceHealth>();
@@ -345,6 +407,6 @@ export async function getSourceHealth(env: RuntimeEnv): Promise<SourceHealth[]> 
     id: source.id, label: source.label, enabled: env.PUBLIC_SOURCES_ENABLED?.toLowerCase() !== "false",
     status: env.PUBLIC_SOURCES_ENABLED?.toLowerCase() === "false" ? "disabled" : "degraded",
     lastAttemptAt: null, lastSuccessAt: null, lastItemCount: 0, consecutiveFailures: 0, nextAttemptAt: null,
-    error: "Waiting for first scheduled collection"
+    error: "Waiting for first scheduled collection", etag: null, lastModified: null
   }));
 }

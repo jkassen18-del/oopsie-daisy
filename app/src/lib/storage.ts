@@ -58,6 +58,10 @@ export async function getCachedIncidents(): Promise<{ incidents: Incident[]; fet
   } catch { return null; }
   return null;
 }
+export async function getCachedIncident(incidentId: string): Promise<Incident | null> {
+  const cached = await getCachedIncidents();
+  return cached?.incidents.find((incident) => incident.id === incidentId) ?? null;
+}
 export async function setCachedIncidents(incidents: Incident[], fetchedAt: string | null): Promise<void> {
   await AsyncStorage.setItem(INCIDENT_CACHE_KEY, JSON.stringify({ incidents, fetchedAt }));
 }

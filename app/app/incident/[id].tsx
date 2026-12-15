@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { getIncident } from "../../src/lib/api";
-import { getAttendanceRecord, markIncidentEnRoute, markIncidentArrived, markIncidentCompleted, markIncidentNotAttended, updateAttendanceNotes, type AttendanceRecord } from "../../src/lib/storage";
+import { getCachedIncident, getAttendanceRecord, markIncidentEnRoute, markIncidentArrived, markIncidentCompleted, markIncidentNotAttended, updateAttendanceNotes, type AttendanceRecord } from "../../src/lib/storage";
 import type { Incident } from "../../src/types";
 import { brand, color, radius, space, type } from "../../src/theme";
 
@@ -19,7 +19,17 @@ export default function IncidentDetailScreen() {
     let active = true;
     if (id) void getIncident(id)
       .then((value) => { if (active) { setIncident(value); void getAttendanceRecord(value.id).then((record) => { if (active) { setAttendance(record); setNotes(record?.notes ?? ""); } }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load job status."); }); } })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Incident unavailable."); });
+      .catch(async (e: unknown) => {
+        const cached = await getCachedIncident(id).catch(() => null);
+        const record = await getAttendanceRecord(id).catch(() => null);
+        const fallback = cached ?? record?.incident ?? null;
+        if (active && fallback) {
+          setIncident(fallback);
+          setAttendance(record);
+          setNotes(record?.notes ?? "");
+          setError("Offline snapshot · this incident may no longer be current.");
+        } else if (active) setError(e instanceof Error ? e.message : "Incident unavailable.");
+      });
     return () => { active = false; };
   }, [id]);
 
@@ -97,6 +107,8 @@ export default function IncidentDetailScreen() {
         <InfoRow label="Source" value={incident.sourceLabel ?? incident.source} />
         <InfoRow label="Severity reason" value={incident.severityReason ?? "No classification reason supplied."} />
         <InfoRow label="Source confidence" value={incident.sourceConfidence ?? "Unverified"} />
+        <InfoRow label="First seen" value={incident.firstSeenAt ? new Date(incident.firstSeenAt).toLocaleString() : "Not recorded"} />
+        <InfoRow label="Last seen" value={incident.lastSeenAt ? new Date(incident.lastSeenAt).toLocaleString() : "Not recorded"} />
       </View>
 
       <Pressable accessibilityRole="button" style={({ pressed }) => [styles.primary, pressed && styles.pressed]} onPress={() => void navigate()}><Text style={styles.primaryText}>Open navigation</Text><Text style={styles.actionArrow}>↗</Text></Pressable>

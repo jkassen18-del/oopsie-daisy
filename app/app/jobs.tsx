@@ -21,6 +21,10 @@ export default function JobsScreen() {
     return () => { active = false; };
   }, []);
 
+  const completedCount = records.filter((record) => record.status === "completed").length;
+  const activeCount = records.filter((record) => record.status === "en_route" || record.status === "arrived").length;
+  const notAttendedCount = records.filter((record) => record.status === "not_attended").length;
+
   const filteredRecords = records.filter((record) => {
     const statusMatch = statusFilter === "all" || record.status === statusFilter;
     const timestamp = Date.parse(record.completedAt ?? record.notAttendedAt ?? record.arrivedAt ?? record.enRouteAt ?? "");
@@ -45,6 +49,11 @@ export default function JobsScreen() {
           <Text style={styles.summaryNumber}>{records.length}</Text>
           <View><Text style={styles.summaryTitle}>Recorded jobs</Text><Text style={styles.summaryCaption}>Saved on this device</Text></View>
         </View>
+        <View style={styles.statsRow}>
+          <View style={styles.stat}><Text style={styles.statNumber}>{activeCount}</Text><Text style={styles.statLabel}>In progress</Text></View>
+          <View style={styles.stat}><Text style={styles.statNumber}>{completedCount}</Text><Text style={styles.statLabel}>Completed</Text></View>
+          <View style={styles.stat}><Text style={styles.statNumber}>{notAttendedCount}</Text><Text style={styles.statLabel}>Not attended</Text></View>
+        </View>
         <Text style={styles.filterTitle}>STATUS</Text>
         <View style={styles.filterRow}>
           {(["all", "en_route", "arrived", "completed", "not_attended"] as const).map((value) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: statusFilter === value }} onPress={() => setStatusFilter(value)} style={[styles.filterChip, statusFilter === value && styles.filterChipActive]}><Text style={[styles.filterText, statusFilter === value && styles.filterTextActive]}>{value === "all" ? "All" : value.replace(/_/g, " ")}</Text></Pressable>)}
@@ -58,7 +67,7 @@ export default function JobsScreen() {
           <View style={styles.state}><Text style={styles.stateTitle}>History unavailable</Text><Text style={styles.stateCaption}>{error}</Text></View>
         ) : filteredRecords.length ? filteredRecords.map((record) => {
           return (
-            <View key={record.incidentId} style={styles.job}>
+            <Pressable key={record.incidentId} accessibilityRole="button" accessibilityLabel={`Open original incident ${record.incident.roadName}`} onPress={() => router.push({ pathname: "/incident/[id]", params: { id: record.incidentId } })} style={styles.job}>
               <View style={styles.jobTop}>
                 <View style={styles.jobCopy}>
                   <Text style={styles.jobType}>{record.incident.severity === "high" ? "MAJOR" : record.incident.severity === "low" || record.incident.severity === "medium" ? "MINOR" : "UNKNOWN"} · {record.incident.type.replace(/_/g, " ").toUpperCase()}</Text>
@@ -75,7 +84,7 @@ export default function JobsScreen() {
               {record.notAttendedAt && <Text style={styles.time}>Not attended · {new Date(record.notAttendedAt).toLocaleString()}</Text>}
               {record.notes ? <Text style={styles.description}>Notes: {record.notes}</Text> : null}
               <Text style={styles.description} numberOfLines={2}>{record.incident.description}</Text>
-            </View>
+            </Pressable>
           );
         } ) : (
           <View style={styles.state}>
@@ -112,6 +121,10 @@ const styles = StyleSheet.create({
   filterText: { color: color.textSecondary, fontSize: 10, fontWeight: "700", textTransform: "capitalize" },
   filterTextActive: { color: color.inverse },
   resultCount: { color: color.textMuted, fontSize: 10, marginBottom: 9 },
+  statsRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
+  stat: { flex: 1, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, padding: 10 },
+  statNumber: { color: brand.navy, fontSize: 20, fontWeight: "900" },
+  statLabel: { color: color.textMuted, fontSize: 9, marginTop: 3 },
   job: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, borderRadius: radius.lg, padding: space.lg, marginBottom: space.md },
   jobTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 10 },
   jobCopy: { flex: 1 },

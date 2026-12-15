@@ -24,6 +24,13 @@ describe("public traffic source adapters", () => {
     });
   });
 
+  it("parses relative source timestamps instead of treating old incidents as newly reported", () => {
+    const html = "<div>Crash on M1 Northbound near Sandton. 10 minutes ago.</div>";
+    const incidents = parsePublicHtml("trafficlive", html, now);
+    expect(incidents).toHaveLength(1);
+    expect(Date.parse(incidents[0]!.reportedAt)).toBe(now.getTime() - 10 * 60_000);
+  });
+
   it("extracts Gauteng accident articles from RSS and preserves article links", () => {
     const rss = "<rss><channel><item><title>Fatal crash on the M1 in Sandton</title><description>Emergency services are responding in Gauteng.</description><link>https://news.example.test/m1-crash</link><pubDate>Tue, 15 Dec 2026 11:45:00 GMT</pubDate></item></channel></rss>";
     const incidents = parsePublicRss(rss, now);

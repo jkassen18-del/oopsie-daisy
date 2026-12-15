@@ -9,7 +9,8 @@
     "typecheck": "wrangler types && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "types": "wrangler types"
+    "types": "wrangler types",
+    "source:smoke": "tsx scripts/source-smoke.ts"
   },
   "dependencies": {
     "hono": "^4.11.0"

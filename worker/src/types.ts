@@ -17,6 +17,8 @@ export interface Incident {
   reportedAt: string;
   fetchedAt: string;
   sourceUrl?: string;
+  firstSeenAt?: string;
+  lastSeenAt?: string;
   sourceLabel?: string;
   sourceConfidence?: "publisher" | "aggregator" | "community" | "news" | "simulation";
   sourceRefs?: SourceReference[];

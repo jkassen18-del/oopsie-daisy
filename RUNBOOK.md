@@ -71,7 +71,7 @@ The Worker polls four public sources every minute by default:
 - CityRadar verified road-hazards GeoJSON — https://pzdztwjcxortmzsvnoxu.supabase.co/functions/v1/public-road-hazards?verified=true (retain attribution)
 - SABC News RSS — https://www.sabcnews.com/sabcnews/feed/ (filtered for Gauteng incident terms)
 
-The adapters use HTTPS-only requests, an 8-second timeout, a 1.5 MB response limit, per-source health and exponential backoff. Text-only reports remain in the incident feed without invented coordinates; only incidents with real coordinates appear as map markers. The /sources endpoint returns source health and freshness. Set PUBLIC_SOURCES_ENABLED=false to disable public collection. The default is enabled.
+The adapters use HTTPS-only requests, an 8-second timeout, a 1.5 MB response limit, per-source health, ETag/Last-Modified conditional requests and exponential backoff. Incidents retain first-seen and last-seen timestamps. Text-only reports remain in the incident feed without invented coordinates; only incidents with real coordinates appear as map markers. The /sources endpoint returns source health and freshness. Set PUBLIC_SOURCES_ENABLED=false to disable public collection. The default is enabled.
 
 Tow attendance is local to the phone: open an incident, mark En route, then Arrived and Job completed; use Not attended when the job does not proceed. Optional notes and date/status filters are available in the Jobs tab. This prototype does not sync jobs between devices.
 

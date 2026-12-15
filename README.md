@@ -12,7 +12,7 @@
 
 - Shows MAJOR, MINOR and UNKNOWN road incidents, closures, congestion and verified road hazards in a refreshable list and MapLibre map.
 - Collects public sources once per minute and refreshes the app every 30 seconds while foregrounded.
-- Shows source health, source provenance, stale/offline state and cached incidents.
+- Shows source health, source provenance, first/last-seen timestamps, stale/offline state and cached incidents.
 - Lets a tow operator track En route → Arrived → Job completed, or mark Not attended, add notes and filter the timestamped local job history.
 - Opens incident details, Google Maps navigation and the phone dialler for 112.
 - Lets the device owner choose a confirmation threshold from 1–20 and toggle push alerts.

@@ -17,11 +17,24 @@ async function preserveRecent(
   maxAgeMs = 15 * 60_000
 ): Promise<Incident[]> {
   const previous = await env.INCIDENTS.get<Snapshot>("incidents:latest", "json");
-  const ids = new Set(current.map((incident) => incident.id));
+  const previousById = new Map((previous?.incidents ?? []).map((incident) => [incident.id, incident]));
+  const enriched = current.map((incident) => {
+    const prior = previousById.get(incident.id);
+    return {
+      ...incident,
+      firstSeenAt: prior?.firstSeenAt ?? prior?.reportedAt ?? incident.firstSeenAt ?? incident.fetchedAt,
+      lastSeenAt: incident.fetchedAt
+    };
+  });
+  const ids = new Set(enriched.map((incident) => incident.id));
   const retained = (previous?.incidents ?? []).filter((incident) =>
     keep(incident) && !ids.has(incident.id) && now.getTime() - Date.parse(incident.fetchedAt) <= maxAgeMs
-  );
-  return [...current, ...retained];
+  ).map((incident) => ({
+    ...incident,
+    firstSeenAt: incident.firstSeenAt ?? incident.reportedAt ?? incident.fetchedAt,
+    lastSeenAt: incident.lastSeenAt ?? incident.fetchedAt
+  }));
+  return [...enriched, ...retained];
 }
 
 

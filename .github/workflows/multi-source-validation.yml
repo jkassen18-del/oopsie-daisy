@@ -38,6 +38,10 @@ jobs:
       - name: TypeScript and Wrangler types
         working-directory: worker
         run: npm run typecheck
+      - name: Live public-source smoke test (non-blocking)
+        working-directory: worker
+        continue-on-error: true
+        run: npm run source:smoke
 
   app:
     name: Expo app typecheck and Android export

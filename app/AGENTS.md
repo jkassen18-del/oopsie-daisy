@@ -17,7 +17,7 @@ Read the repository root `AGENTS.md`, `.github/copilot-instructions.md`, `PROJEC
 - MapLibre React Native v11 uses `Map`, `Camera` with `center`/`zoom`, `GeoJSONSource`, and `Layer`. It requires a custom native build; do not claim Expo Go support.
 - Keep all location access foreground-only. Store the map-centre coordinates locally; never send location to the Worker.
 - Use Expo Push Service and Expo tokens. Android delivery still needs the FCM V1 credentials documented in `RUNBOOK.md`; do not add Firebase messaging client libraries.
-- The incident feed refreshes every 30 seconds while the app is foregrounded. Do not promise background polling at that interval.
+- The incident feed refreshes every 30 seconds while the app is foregrounded. Do not promise background polling at that interval. Display source-provided first/last-seen timestamps and mark cached detail views as offline snapshots.
 - Public-source reports may not contain coordinates. Keep them in the list and never invent map pins; only plot real source coordinates.
 - Tow-job attendance/completion and its history are prototype-local in AsyncStorage; make the local-only limitation visible and do not imply cross-device sync.
 - Preserve the first-launch emergency disclaimer, `tel:112`, map/list/detail/settings routes and notification cold-start handling.

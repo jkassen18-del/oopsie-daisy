@@ -11,5 +11,5 @@ Read the repository root `AGENTS.md`, `.github/copilot-instructions.md`, `PROJEC
 - Use UTC ISO 8601 timestamps. Maintain per-device thresholds, KV alert state with six-hour TTL, D1 durable idempotency claims, three-run absence expiry, and stale backfill suppression.
 - Never alert twice for the same incident ID/device. Retain D1 claims; delete KV alert state after three consecutive missing runs.
 - Run public-source collection on the one-minute cron. Keep the 15-minute Apify cron as an optional safety net; the actor's own two-minute schedule/webhook remains optional. In mock mode, never call Apify.
-- Keep source-specific health, last-success timestamps and exponential backoff. Preserve last-good incidents when a source fails.
+- Keep source-specific health, last-success timestamps, ETag/Last-Modified conditional requests and exponential backoff. Preserve last-good incidents when a source fails; preserve first-seen and update last-seen timestamps.
 - Run unit tests and TypeScript checks. Also test the Worker in the Workers runtime before deployment; Node-only tests do not prove Cloudflare binding behavior.
