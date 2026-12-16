@@ -1,9 +1,12 @@
 import Constants from "expo-constants";
 import type { HealthResponse, Incident, SourceHealth } from "../types";
 
-const API_BASE = (process.env.EXPO_PUBLIC_API_BASE ?? "http://10.0.2.2:8787").replace(/\/$/, "");
+// `||` (not `??`): CI injects an empty string when the repository variable is unset.
+const API_BASE = (process.env.EXPO_PUBLIC_API_BASE?.trim() || "http://10.0.2.2:8787").replace(/\/$/, "");
+const API_BASE_VALID = /^https?:\/\/[^/\s]+/i.test(API_BASE);
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!API_BASE_VALID) throw new Error("This build has no valid alert-service address. Rebuild with EXPO_PUBLIC_API_BASE set to the Worker's HTTPS URL.");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 9000);
   try {
